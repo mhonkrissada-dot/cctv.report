@@ -2022,6 +2022,7 @@ function flush(){
   }).then(function(){
     var idx=caseIndex(),list=[],stamp={},chain=Promise.resolve();
     Object.keys(s.dirty).forEach(function(i){var o=idx[i];if(o&&(isRoutine(o.c)||(s.purgedBefore&&o.d<s.purgedBefore))){delete s.dirty[i];return}if(o&&bodyText(o.c)){list.push(caseRow(o));stamp[i]=s.dirty[i]}else delete s.dirty[i]});
+    SY.lastSent=list.length;
     for(var k=0;k<list.length;k+=150)(function(part){chain=chain.then(function(){return post({action:'upsertCases',cases:part}).then(function(){part.forEach(function(r){if(s.dirty[r.id]===stamp[r.id])delete s.dirty[r.id]});save();paintSync()})})})(list.slice(k,k+150));
     return chain;
   }).then(function(){
@@ -2038,7 +2039,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='19 พ.ย. 69 · 1';
+var SY_PULL_GAP=60000,APPVER='24 พ.ย. 69 · 1';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
@@ -2077,7 +2078,7 @@ function syncPull(force,day){
       var body=String(r.text||'').trim();if(body&&!/^(♦️|♦|◆)/.test(body))body='♦️ '+body;
       var hasT=function(t){return /^\s*(♦️|♦|◆)?\s*เวลา\s*\d/.test(t||'')};
       var rep=store.reports[r.date]||(store.reports[r.date]={projects:[]});
-      var pr=rep.projects.filter(function(p){return p.name===r.project})[0];
+      var rk=norm(r.project||''),pr=rep.projects.filter(function(p){return p.name===r.project})[0]||rep.projects.filter(function(p){return norm(p.name||'')===rk})[0];
       if(!pr){pr={id:uid(),name:r.project,mode:MODE_REV[r.mode]||'',cases:[]};rep.projects.push(pr)}
       if(cur){
         var same=bodyText(cur.c)===bodyText({text:body});
@@ -2095,12 +2096,13 @@ function syncPull(force,day){
     var want=(j.photos||[]).filter(function(p){return !have[p.id]&&!s.pdels[p.id]&&!gone[p.id]&&idx2[p.caseId]&&(!day||idx2[p.caseId].d===day)&&!skipPhoto(idx2[p.caseId].d)});
     if(changed||Object.keys(touched).length)save();
     if(changed||Object.keys(touched).length)softRender();
+    SY.pullErr='';SY.lastGot=changed;
     return want;
   }).then(function(want){fetchPhotos(want,force)}).then(function(){
     SY.pulling=false;SY.pulledAt=Date.now();
   },function(e){
     SY.pulling=false;
-    if(force)toast('ดึงข้อมูลจาก Drive ไม่สำเร็จ: '+((e&&e.message)||e));
+    SY.pullErr=(e&&e.message)||String(e);if(force&&!SY.manual)toast('ดึงข้อมูลจาก Drive ไม่สำเร็จ: '+SY.pullErr);
   });
 }
 /* photos from other devices: the open day first, then newest days; 8 per call, 3 calls at a time */
@@ -3397,11 +3399,13 @@ document.getElementById('totals').addEventListener('click',function(e){
   if(snb){
     if(!syOn()){toast('ยังไม่ได้ตั้งค่าซิงก์ ใส่ลิงก์และรหัสลับในหน้าจัดการข้อมูลก่อน');mode='data';render();window.scrollTo(0,0);return}
     if(SY.busy||SY.pulling){toast('กำลังซิงก์อยู่');return}
-    var day=store.date;SY.lastDl='';SY.manual=true;paintSync();
+    var day=store.date;SY.lastDl='';SY.lastGot=0;SY.lastSent=0;SY.pullErr='';SY.manual=true;paintSync();
     /* only the day on screen: quick, the rest keeps syncing on its own */
     syncPull(true,day).then(function(){return flush()}).then(function(){SY.manual=false;paintSync();
       var bb=document.getElementById('syncnow');if(bb&&!SY.err){bb.classList.remove('done');void bb.offsetWidth;bb.classList.add('done');setTimeout(function(){bb.classList.remove('done')},900)}
-      toast(SY.err?'ซิงก์ไม่สำเร็จ: '+SY.err:'ซิงก์วันที่ '+thaiShort(day)+' แล้ว'+(SY.dl?' · กำลังโหลดรูป '+SY.dl.total+' รูป':''))});
+      if(SY.pullErr||SY.err){bb&&bb.classList.add('bad');toast((SY.pullErr?'ดึงข้อมูลไม่สำเร็จ: '+SY.pullErr:'')+(SY.pullErr&&SY.err?' · ':'')+(SY.err?'ส่งข้อมูลไม่สำเร็จ: '+SY.err:''));return}
+      toast('ซิงก์วันที่ '+thaiShort(day)+' แล้ว · ส่งขึ้น '+(SY.lastSent||0)+' เคส · ได้รับใหม่ '+(SY.lastGot||0)+' รายการ'+(SY.dl?' · กำลังโหลดรูป '+SY.dl.total+' รูป':'')+
+        (!(SY.lastSent||SY.lastGot)?' · ถ้าอีกเครื่องกรอกไว้แต่ไม่มา ดูว่าเลือกวันที่รายงานตรงกัน':''))});
     return}
   var cb=e.target.closest('#clrday');if(!cb)return;
   if(!arm(cb,'ยืนยันล้างวันที่ '+thaiShort(store.date)+' (ทุกเครื่อง)'))return;
