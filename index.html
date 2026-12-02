@@ -1613,15 +1613,15 @@ function splitTimed(text){
   return out.length?{items:out,lead:lead.join('').trim()}:null;
 }
 function tidy(c){var t=(c.text||'').replace(LEAD,'').trim();c.text='♦️ '+t}
-function spreadTimed(p,c){
+function spreadTimed(p,c,pin){
   var r=splitTimed(c.text);if(!r||r.lead)return false;
-  c.time=r.items[0].time;c.text=r.items[0].full;
+  c.time=r.items[0].time;c.text=r.items[0].full;if(pin)pinShift(c);
   var i=p.cases.indexOf(c);
-  r.items.slice(1).forEach(function(it,k){p.cases.splice(i+1+k,0,{id:uid(),time:it.time,text:it.full})});
+  r.items.slice(1).forEach(function(it,k){var n={id:uid(),time:it.time,text:it.full};if(pin)pinShift(n);p.cases.splice(i+1+k,0,n)});
   return true;
 }
 function applyTime(p,c,focus){
-  if(!spreadTimed(p,c))return false;
+  if(!spreadTimed(p,c,true))return false;
   markP(p);save();render();
   if(focus){var x=document.getElementById('x-'+c.id);if(x)x.focus()}
   return true;
@@ -2051,7 +2051,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='3 ธ.ค. 69 · 1';
+var SY_PULL_GAP=60000,APPVER='3 ธ.ค. 69 · 2';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
@@ -2355,7 +2355,10 @@ function inRange(t){var g=repRange();if(!g.from||!g.to)return true;return g.from
 /* day 07:00-18:59, night 19:00-06:59; a 24-hour project shows only the cases of the chosen shift */
 function shiftOf(t){var m=hmMin(t);if(m==null)return '';return m>=420&&m<1140?'day':'night'}
 function casesIn(p){var s=curShift(),m=p.mode||'',l=p.cases.filter(function(c){return inRange(c.time||'')});
-  if((s==='day'||s==='night')&&(m===''||m==='24'))l=l.filter(function(c){return shiftOf(c.time)===s});return l}
+  if((s==='day'||s==='night')&&(m===''||m==='24'))l=l.filter(function(c){return caseShift(c)===s});return l}
+/* a case stays in the shift it was typed in; only the shift buttons (or editing it in "all") move it */
+function caseShift(c){return c.sh||shiftOf(c.time)}
+function pinShift(c){var s=curShift();if(s!=='day'&&s!=='night'){delete c.sh;return}var t=shiftOf(c.time);if(t&&t!==s)c.sh=s;else delete c.sh}
 function repPreset(){var g=repRange();if(!g.from||!g.to)return 'all';if(g.from==='07:00'&&g.to==='19:00')return 'day';if(g.from==='19:00'&&g.to==='07:00')return 'night';return 'custom'}
 function showProj(p){var k=repPreset(),m=p.mode||'';if(k==='day'||k==='night')return m===''||m==='24'||m===k;return k==='custom'?true:inShift(p)}
 /* lines for a period with nothing to report: night-only and day-only projects are fixed,
@@ -2703,7 +2706,7 @@ app.addEventListener('input',function(e){
   if(f==='rname'){p.rname=t.value;save();refreshMsgs();return}
   if(f==='name'){p.name=t.value}
   else if(f==='mode'){p.mode=t.value}
-  else{var c=findC(t,p);if(!c)return;if(f==='text'&&(isFixed(c)||c.tpl)&&t.readOnly)return;c[f]=t.value;var td=tplDef(p,c);if(td&&(f==='time'||f==='ret')&&t.value){c.text=tplText(td,c);var tx3=document.getElementById('x-'+c.id);if(tx3)tx3.value=c.text;markP(p);save();return}if(f==='time'&&t.value&&!isFixed(c)&&TP.test(c.text||'')){c.text=c.text.replace(/เวลา\s*\d{1,2}\s*[.:]\s*\d{2}/,'เวลา'+hhmm(t.value));var tx2=document.getElementById('x-'+c.id);if(tx2)tx2.value=c.text}if(f==='text'){if(/^insertFrom/.test(e.inputType||'')&&applyTime(p,c,true))return;fit(t)}}
+  else{var c=findC(t,p);if(!c)return;if(f==='text'&&(isFixed(c)||c.tpl)&&t.readOnly)return;c[f]=t.value;if(f==='time'&&t.value)pinShift(c);var td=tplDef(p,c);if(td&&(f==='time'||f==='ret')&&t.value){c.text=tplText(td,c);var tx3=document.getElementById('x-'+c.id);if(tx3)tx3.value=c.text;markP(p);save();return}if(f==='time'&&t.value&&!isFixed(c)&&TP.test(c.text||'')){c.text=c.text.replace(/เวลา\s*\d{1,2}\s*[.:]\s*\d{2}/,'เวลา'+hhmm(t.value));var tx2=document.getElementById('x-'+c.id);if(tx2)tx2.value=c.text}if(f==='text'){if(/^insertFrom/.test(e.inputType||'')&&applyTime(p,c,true))return;fit(t)}}
   markP(p);save();refreshRail();refreshMsgs();
 });
 app.addEventListener('change',function(e){
@@ -3048,7 +3051,7 @@ function pasteNewCase(text,imgs){
     var made=[],projs={};
     parts.forEach(function(pt){
       var tx=pt.text,t=timeOf(tx)||nowHM();if(tx&&!/^♦/.test(tx))tx='♦️ '+tx;
-      var nc={id:uid(),time:t,text:tx||'♦️ เวลา '+hhmm(t)+'น. ',by:whoAmI()};pt.p.cases.push(nc);projs[pt.p.id]=pt.p;made.push({c:nc,p:pt.p,hasText:!!tx});
+      var nc={id:uid(),time:t,text:tx||'♦️ เวลา '+hhmm(t)+'น. ',by:whoAmI()};pinShift(nc);pt.p.cases.push(nc);projs[pt.p.id]=pt.p;made.push({c:nc,p:pt.p,hasText:!!tx});
     });
     Object.keys(projs).forEach(function(k){markP(projs[k])});save();
     pend=[];
