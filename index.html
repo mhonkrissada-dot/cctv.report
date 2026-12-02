@@ -1481,8 +1481,8 @@ html[data-theme=dark] .btn.pri,html[data-theme=dark] .btn.dark,html[data-theme=d
       <div class="seg tabs" role="group" aria-label="มุมมอง">
         <button type="button" id="m-edit" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 15.5V13l8.5-8.5 2.5 2.5L6.5 15.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M11 6l2.5 2.5" stroke="currentColor" stroke-width="1.6"/></svg><span>บันทึก</span></button>
         <button type="button" id="m-rep" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 2.5h6l3 3v12h-9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 10h5M8 13h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>รายงานผู้ว่าจ้าง</span></button>
-        <button type="button" id="m-fold" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5a1 1 0 0 1 1-1h4l1.5 1.5h7.5a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>โฟลเดอร์</span></button>
         <button type="button" id="m-wa" aria-pressed="false" title="WhatsApp: คัดลอกรูปกับข้อความทีละเคส"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.8a7.2 7.2 0 0 0-6.2 10.9L3 17l3.4-.8A7.2 7.2 0 1 0 10 2.8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7.6 7.2c.3 1.9 1.6 3.6 3.6 4.6l1-.9 1.5.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>WhatsApp</span></button>
+        <button type="button" id="m-fold" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5a1 1 0 0 1 1-1h4l1.5 1.5h7.5a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>โฟลเดอร์</span></button>
         <button type="button" id="m-data" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="10" cy="5" rx="6" ry="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 5v10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V5M4 10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>จัดการข้อมูล</span></button>
       </div>
       <button type="button" class="themebtn fontbtn" id="fontbtn" title="เลือกฟอนต์ ไทย / ENG" aria-label="เลือกฟอนต์" aria-haspopup="menu"><b>Aa</b></button>
@@ -2131,7 +2131,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='3 ธ.ค. 69 · 9';
+var SY_PULL_GAP=60000,APPVER='3 ธ.ค. 69 · 10';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
