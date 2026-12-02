@@ -1401,40 +1401,26 @@ html body{background:var(--bg)!important}
 html[data-theme=dark] .btn.pri,html[data-theme=dark] .btn.dark,html[data-theme=dark] [data-act=copy].btn{background:#F5F5F5!important;color:#000!important;border-color:#F5F5F5!important}
 .brand,.brand b,.brand span{color:var(--ink)!important;background:none!important;-webkit-text-fill-color:currentColor!important}
 @media (min-width:1000px){
-  html body{padding:60px 0 40px 0!important}
-  html.notedock body{padding-right:calc(var(--ndw) + 24px)!important}
-  .wrap{max-width:none!important;margin:0!important}
-  .topwrap{position:fixed!important;top:0!important;left:0;right:0;height:60px;margin:0!important;padding:0!important;z-index:50;background:var(--surface)!important;border-bottom:1px solid var(--line2);box-sizing:border-box}
-  .topwrap .bar{height:59px;box-sizing:border-box;flex-wrap:nowrap!important;gap:8px!important;border:0!important;border-radius:0!important;background:transparent!important;padding:0 24px!important;margin:0!important}
+  html body{padding-top:72px!important}
+  .topwrap{position:fixed!important;top:0!important;left:0;right:0;height:60px;margin:0!important;padding:0 14px!important;z-index:50;background:var(--surface)!important;border-bottom:1px solid var(--line2);box-sizing:border-box}
+  .topwrap .bar{max-width:1600px;height:59px;box-sizing:border-box;flex-wrap:nowrap!important;gap:8px!important;border:0!important;border-radius:0!important;background:transparent!important;padding:0!important;margin:0 auto!important}
   .topwrap .sub{display:none!important}
   .brandwrap{flex:0 0 auto}
   .brand{font-size:18px!important;margin:0!important;line-height:1!important}
   .topwrap .tools{flex:1 1 auto;display:flex;flex-wrap:nowrap!important;align-items:center;gap:8px!important;justify-content:flex-end;min-width:0}
-  .topwrap .seg.tabs{order:-1;margin-right:auto;margin-left:24px}
   .topwrap .seg.tabs button,.datebox,.themebtn,.notebtn,#setdir{height:36px!important;min-height:36px!important;box-sizing:border-box}
   .topwrap .seg.tabs{padding:2px!important;height:40px;box-sizing:border-box;background:var(--fill)!important;border:0!important}
   .topwrap .seg.tabs button{border-radius:6px!important;padding:0 16px!important}
   .topwrap .seg.tabs button[aria-pressed=true]{background:var(--surface)!important;color:var(--ink)!important;border:1px solid var(--line)!important}
   .topwrap .seg.tabs button[aria-pressed=false]{color:var(--muted)!important}
   .notebtn{padding:0 16px!important}
-  html[data-mode=data] #app .sheet,html[data-mode=folders] #app .sheet{max-width:none!important;margin-left:0!important;margin-right:0!important}
   .themebtn{width:36px!important;border-radius:8px!important}
-  /* page toolbar (counts · shift summary · sync) */
-  #totals{margin:0!important;padding:16px 24px 0!important;min-height:36px}
-  #app{padding:16px 24px 0;box-sizing:border-box}
-  /* sidebar pages */
-  html[data-mode=edit] #totals,html[data-mode=edit] #app,html[data-mode=report] #totals,html[data-mode=report] #app{margin-left:288px!important}
-  html[data-mode=edit] .layout{display:block!important;margin:0!important}
-  html[data-mode=edit] .side,html[data-mode=report] .rside{position:fixed!important;top:60px!important;left:0!important;bottom:0!important;width:288px!important;height:auto!important;max-height:none!important;margin:0!important;border:0!important;border-right:1px solid var(--line2)!important;border-radius:0!important;background:var(--surface)!important;padding:16px!important;box-sizing:border-box;z-index:30;display:flex!important;flex-direction:column;gap:8px;animation:none!important}
-  html[data-mode=edit] .side .rail{flex:1 1 auto;min-height:0;overflow:auto}
-  html[data-mode=report] .replay,html[data-mode=report] .replay.hid{display:block!important;margin:0!important}
-  html[data-mode=report] .rstab,html[data-mode=report] .rshide{display:none!important}
-  html[data-mode=report] .replay>.sheet{margin:0!important}
-  #main{min-width:0}
-  #main>.qbox{margin:0 0 16px!important}
+  .side{top:76px!important;max-height:calc(100vh - 84px)!important}
+  .rside{top:76px!important;height:calc(100vh - 88px)!important}
+  .replay.hid.pop .rside{top:76px!important}
+  #main>.qbox{margin-bottom:16px!important}
   .proj{border:1px solid var(--line2)!important}
   html.notedock #notep{top:72px!important;box-shadow:none!important;border:1px solid var(--line2)!important}
-  html.notedock .topwrap{right:0}
 }
 .btn,.ghost,.msel,.tin,.fld input,.fld select,.rn input,.frange input[type=date],.tools input[type=date],.psearch,.psearch input,#totals button,.addph,.addph.cab,.cab2,.seg,.seg button,.case input,.case textarea,.qbox textarea,.sheet input,.sheet select,.sheet textarea,.navb,.addcase,[data-act=addcase]{border-radius:8px!important}
 .seg button{border-radius:6px!important}
@@ -1444,7 +1430,6 @@ html[data-theme=dark] .btn.pri,html[data-theme=dark] .btn.dark,html[data-theme=d
 .notebtn{background:var(--surface)!important;color:var(--ink)!important;border:1px solid var(--line)!important}
 #totals button{min-height:36px;box-sizing:border-box}
 .psearch{min-height:40px;box-sizing:border-box}
-html[data-mode] .replay .rside,html[data-mode] .layout .side{border-radius:0!important}
 @media (max-width:999px){
   .topwrap .sub{display:none}
   .bar{border-radius:12px!important}
@@ -2115,7 +2100,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='3 ธ.ค. 69 · 3';
+var SY_PULL_GAP=60000,APPVER='3 ธ.ค. 69 · 4';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
