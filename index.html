@@ -546,6 +546,15 @@ img{image-rendering:auto}
 .pastehint{color:var(--muted);font-size:12px;align-self:center;margin-left:8px}
 
 @media (max-width:900px){.replay{grid-template-columns:minmax(0,1fr)}.rside{display:none}}
+#sugg{position:fixed;z-index:80;background:var(--surface,#fff);color:var(--ink,#111);border:1px solid var(--line2,#ddd);border-radius:12px;box-shadow:0 12px 32px rgba(16,24,40,.18);padding:4px;max-height:280px;overflow:auto;font-size:13.5px}
+#sugg[hidden]{display:none}
+#sugg .sgh{padding:4px 10px 2px;font-size:11.5px;color:var(--muted,#888)}
+#sugg button{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:6px 10px;color:inherit;font:inherit;cursor:pointer}
+#sugg button.on,#sugg button:hover{background:var(--accent-soft,#DCE8FA)}
+#sugg button b{font-weight:700;color:var(--accent,#0A58CA)}
+#sugg button .sgt{flex:1;min-width:0;overflow-wrap:anywhere}
+#sugg button .sgn{font-size:11px;color:var(--muted,#888);white-space:nowrap}
+html[data-theme=dark] #sugg button.on,html[data-theme=dark] #sugg button:hover{background:rgba(120,160,255,.18)}
 </style>
 
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2042,7 +2051,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='25 พ.ย. 69 · 1';
+var SY_PULL_GAP=60000,APPVER='3 ธ.ค. 69 · 1';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
@@ -3208,6 +3217,66 @@ function quickHTML(){
     '<button type="button" class="btn" data-act="qadd">เพิ่ม</button>'+
     '</div>';
 }
+/* ---------- wording suggestions from the note while typing an event ---------- */
+(function(){
+  var box=document.createElement('div');box.id='sugg';box.hidden=true;box.setAttribute('role','listbox');document.body.appendChild(box);
+  var raw=null,list=[],cur=null,items=[],act=0,PRE=/^[\s♦◆◇•▪\-*•️]*(?:เวลา\s*\d{1,2}\s*[.:]\s*\d{2}\s*(?:น\s*\.?)?\s*)?/;
+  function key(x){return String(x).replace(/[\s.,:;!?()"'“”‘’]/g,'').toLowerCase()}
+  function corpus(){
+    var r=null;try{r=localStorage.getItem('cctv-note2')}catch(e){}
+    if(r===raw)return list;raw=r;var rows=[];try{rows=JSON.parse(r||'[]')||[]}catch(e){}
+    var m={};rows.forEach(function(w){
+      var t=String(w&&w[2]||'').replace(/(?:♦|◆|🔶|🔸|💠)️?/g,'').replace(PRE,'').replace(/\s+/g,' ').trim();
+      if(t.length<3)return;var k=key(t);if(!k)return;
+      var o=m[k]||(m[k]={t:t,k:k,n:0,ps:{}});o.n++;if(w[0])o.ps[norm(w[0])]=1;
+    });
+    list=Object.keys(m).map(function(k){return m[k]});return list;
+  }
+  function split(v){var m=v.match(PRE),pre=m?m[0]:'';return {pre:pre,q:v.slice(pre.length)}}
+  function hide(){box.hidden=true;cur=null;items=[]}
+  function show(t){
+    var v=t.value,sp=split(v),q=key(sp.q);
+    if(t.selectionStart!==v.length||!q){hide();return}
+    var p=findP(t),pk=p?norm(p.name):'',a=[];
+    corpus().forEach(function(o){
+      if(o.k===q)return;var i=o.k.indexOf(q);if(i<0)return;
+      a.push({o:o,sc:(i===0?4:0)+(pk&&o.ps[pk]?2:0),i:i});
+    });
+    if(!a.length){hide();return}
+    a.sort(function(x,y){return y.sc-x.sc||y.o.n-x.o.n||x.o.t.length-y.o.t.length});
+    items=a.slice(0,7);cur=t;act=0;
+    var typed=sp.q.trim();
+    box.innerHTML='<div class="sgh">คำจากโน้ต · ↑↓ เลือก · Enter/Tab ใส่ · Esc ปิด</div>'+items.map(function(x,j){
+      var t2=x.o.t,lo=t2.toLowerCase(),ix=typed?lo.indexOf(typed.toLowerCase()):-1;
+      var h=ix>=0?esc(t2.slice(0,ix))+'<b>'+esc(t2.slice(ix,ix+typed.length))+'</b>'+esc(t2.slice(ix+typed.length)):esc(t2);
+      return '<button type="button" role="option" data-sg="'+j+'"'+(j===act?' class="on"':'')+'><span class="sgt">'+h+'</span>'+(x.o.n>1?'<span class="sgn">'+x.o.n+'×</span>':'')+'</button>'}).join('');
+    var rc=t.getBoundingClientRect(),w=Math.max(rc.width,280),below=window.innerHeight-rc.bottom;
+    box.style.width=Math.min(w,window.innerWidth-16)+'px';box.style.left=Math.max(8,Math.min(rc.left,window.innerWidth-w-8))+'px';
+    box.hidden=false;
+    if(below<box.offsetHeight+12&&rc.top>box.offsetHeight+12){box.style.top=(rc.top-box.offsetHeight-4)+'px'}else{box.style.top=(rc.bottom+4)+'px'}
+  }
+  function mark(){Array.prototype.forEach.call(box.querySelectorAll('[data-sg]'),function(b,j){b.classList.toggle('on',j===act);if(j===act)b.scrollIntoView({block:'nearest'})})}
+  function pick(j){
+    var t=cur,x=items[j];if(!t||!x)return;var sp=split(t.value),pre=sp.pre;
+    if(!/เวลา/.test(pre)){var p=findP(t),c=p&&findC(t,p);pre='♦️ '+(c&&c.time?'เวลา'+hhmm(c.time)+'น. ':'')}
+    else if(!/\s$/.test(pre))pre+=' ';
+    t.value=pre+x.o.t;hide();
+    t.dispatchEvent(new Event('input',{bubbles:true}));t.dispatchEvent(new Event('change',{bubbles:true}));
+    var nt=t.isConnected?t:document.getElementById(t.id);if(nt){nt.focus();var L=nt.value.length;nt.setSelectionRange(L,L);fit(nt)}
+  }
+  document.addEventListener('input',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.f==='text'&&t.tagName==='TEXTAREA'&&!t.readOnly)show(t)});
+  document.addEventListener('keydown',function(e){
+    if(box.hidden||e.target!==cur)return;
+    if(e.key==='ArrowDown'){e.preventDefault();act=(act+1)%items.length;mark()}
+    else if(e.key==='ArrowUp'){e.preventDefault();act=(act-1+items.length)%items.length;mark()}
+    else if(e.key==='Enter'||e.key==='Tab'){if(e.shiftKey)return;e.preventDefault();e.stopPropagation();pick(act)}
+    else if(e.key==='Escape'){e.stopPropagation();hide()}
+  },true);
+  box.addEventListener('mousedown',function(e){e.preventDefault();var b=e.target.closest('[data-sg]');if(b)pick(+b.dataset.sg)});
+  document.addEventListener('focusout',function(e){if(e.target===cur)setTimeout(function(){if(document.activeElement!==cur)hide()},0)});
+  window.addEventListener('scroll',function(e){if(!box.hidden&&e.target!==box)hide()},true);
+  window.addEventListener('resize',hide);
+})();
 /* note pad (3 columns: project / time / event), kept in this browser only */
 var appSave=save;
 (function(){
