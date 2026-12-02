@@ -2125,7 +2125,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='3 ธ.ค. 69 · 6';
+var SY_PULL_GAP=60000,APPVER='3 ธ.ค. 69 · 7';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
@@ -2693,28 +2693,32 @@ function waList(){
   function k(o){var m=hmMin(o.c.time);return m==null?9999:(m-420+1440)%1440}
   out.sort(function(a,b){return k(a)-k(b)});return out;
 }
+var WAST={};
+function waLabel(c){var ph=allPhotos(c).length,st=WAST[c.id]||0;return st<ph?'คัดลอกรูป'+(ph>1?' '+(st+1)+'/'+ph:''):'คัดลอกข้อความ'}
 function renderWA(){
   var l=waList(),sent=R().wa||{},n=l.filter(function(o){return sent[o.c.id]}).length;
   var h='<div class="sheet wa"><div class="wah"><div><p class="eyebrow">WhatsApp</p><h2>ส่งทีละเคส · '+esc(thaiDate())+(curShift()==='day'?' · กลางวัน':curShift()==='night'?' · กลางคืน':'')+'</h2>'+
-    '<p class="wahint">1) กด <b>คัดลอกรูป</b> แล้ววาง (Ctrl+V) ในแชต · 2) กด <b>คัดลอกข้อความ</b> แล้ววางเป็นคำบรรยายรูป · เคสที่คัดลอกข้อความแล้วจะติ๊กว่าส่งแล้ว</p></div>'+
+    '<p class="wahint">กดปุ่มเดิม 2 ครั้ง: ครั้งที่ 1 คัดลอกรูป → วาง (Ctrl+V) ในแชต · ครั้งที่ 2 คัดลอกข้อความ → วางเป็นคำบรรยายรูป แล้วขึ้นว่าส่งแล้ว</p></div>'+
     '<div class="wact"><span class="wacount">ส่งแล้ว '+n+' / '+l.length+'</span>'+(n?'<button type="button" class="btn" data-wa="reset">ล้างเครื่องหมาย</button>':'')+'</div></div>';
   if(!l.length)h+='<p class="waempty">ยังไม่มีเหตุการณ์'+(curShift()!=='all'?'ในกะนี้':'')+'</p>';
   h+='<div class="wagrid">'+l.map(function(o){var c=o.c,ph=allPhotos(c),done=!!sent[c.id];
     return '<article class="wacard'+(done?' done':'')+'" data-wc="'+c.id+'">'+
-      (ph.length?'<div class="waph">'+ph.map(function(r){return '<figure><img src="'+imgURL(r)+'" alt="รูปเหตุการณ์" loading="lazy" decoding="async" data-zoom><button type="button" class="btn" data-wa="img" data-pid="'+r.id+'">คัดลอกรูป</button></figure>'}).join('')+'</div>':'<div class="wanoph">ไม่มีรูป</div>')+
+      (ph.length?'<div class="waph">'+ph.map(function(r){return '<figure><img src="'+imgURL(r)+'" alt="รูปเหตุการณ์" loading="lazy" decoding="async" data-zoom></figure>'}).join('')+'</div>':'<div class="wanoph">ไม่มีรูป</div>')+
       '<div class="watx"><b>'+esc(waName(o.p))+'</b><span>'+esc(caseText(c).replace(/^♦️?\s*/,''))+'</span></div>'+
-      '<div class="wabar"><button type="button" class="btn pri" data-wa="txt">คัดลอกข้อความ</button><button type="button" class="wachk" data-wa="tog" aria-pressed="'+done+'" title="สลับส่งแล้ว / ยังไม่ส่ง">'+(done?'✓ ส่งแล้ว':'ยังไม่ส่ง')+'</button></div>'+
+      '<div class="wabar"><button type="button" class="btn pri" data-wa="go">'+waLabel(c)+'</button><button type="button" class="wachk" data-wa="tog" aria-pressed="'+done+'" title="สลับส่งแล้ว / ยังไม่ส่ง">'+(done?'✓ ส่งแล้ว':'ยังไม่ส่ง')+'</button></div>'+
     '</article>'}).join('')+'</div></div>';
   app.innerHTML=h;
 }
 app.addEventListener('click',function(e){
   var b=e.target.closest('[data-wa]');if(!b||mode!=='wa')return;
   var w=b.dataset.wa;
-  if(w==='reset'){R().wa={};save();renderWA();return}
+  if(w==='reset'){R().wa={};WAST={};save();renderWA();return}
   var card=b.closest('[data-wc]'),id=card&&card.dataset.wc,f=id&&findCase(id);if(!f)return;
-  if(w==='img'){var rec=allPhotos(f.c).filter(function(r){return r.id===b.dataset.pid})[0];if(rec)copyImage(rec.data);return}
   R().wa=R().wa||{};
-  if(w==='txt'){copyText(waText(f.p,f.c),'คัดลอกข้อความแล้ว วางเป็นคำบรรยายรูปใน WhatsApp ได้เลย');R().wa[id]=1;save();var y=window.scrollY;renderWA();window.scrollTo(0,y);return}
+  if(w==='go'){var ph=allPhotos(f.c),st=WAST[id]||0;
+    if(st<ph.length){copyImage(ph[st].data);WAST[id]=st+1;b.textContent=waLabel(f.c);return}
+    WAST[id]=0;}
+  if(w==='go'||w==='txt'){copyText(waText(f.p,f.c),'คัดลอกข้อความแล้ว วางเป็นคำบรรยายรูปใน WhatsApp ได้เลย');R().wa[id]=1;save();var y=window.scrollY;renderWA();window.scrollTo(0,y);return}
   if(w==='tog'){if(R().wa[id])delete R().wa[id];else R().wa[id]=1;save();var y2=window.scrollY;renderWA();window.scrollTo(0,y2)}
 });
 function renderData(){
