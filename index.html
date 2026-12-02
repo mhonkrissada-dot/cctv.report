@@ -1977,7 +1977,7 @@ var SY={busy:false,timer:null,err:'',again:false};
 function syOn(){var s=store.sync;return !!(s.url&&s.key&&s.on!==false)}
 function markP(p){p.cases.forEach(function(c){store.sync.dirty[c.id]=++store.sync.n});schedule()}
 function markDel(c){delete store.sync.dirty[c.id];store.sync.dels[c.id]=1;schedule()}
-function schedule(){clearTimeout(SY.timer);if(syOn())SY.timer=setTimeout(flush,2500);paintSync()}
+function schedule(){clearTimeout(SY.timer);if(syOn())SY.timer=setTimeout(flush,1200);paintSync()}
 function caseIndex(){var m={};allCases(function(c,p,d){m[c.id]={c:c,p:p,d:d}});return m}
 function unsyncedPhotos(dates){var idx=caseIndex(),out=[];Object.keys(photoMap).forEach(function(k){var o=idx[k];if(!o||(dates&&dates.indexOf(o.d)<0))return;photoMap[k].forEach(function(x){if(!x.fileId)out.push({x:x,o:o})})});return out}
 function dirtyIn(dates){var idx=caseIndex(),n=0;Object.keys(store.sync.dirty).forEach(function(i){var o=idx[i];if(o&&bodyText(o.c)&&!isRoutine(o.c)&&(!dates||dates.indexOf(o.d)>=0))n++});return n}
@@ -2013,7 +2013,8 @@ function flush(){
   var s=store.sync;
   /* "เหตุการณ์ปกติ" lines are not kept in the sheet: rows sent before are removed once */
   if(!s.noRoutine){s.noFixed=s.noRoutine=1;var ix0=caseIndex();Object.keys(ix0).forEach(function(i){if(isRoutine(ix0[i].c)){s.dels[i]=1;delete s.dirty[i]}});save()}
-  return Promise.resolve().then(function(){
+  var textDone,textP=new Promise(function(r){textDone=r});SY.textDone=textP;
+  var all=Promise.resolve().then(function(){
     var ids=Object.keys(s.dels);if(!ids.length)return;
     return post({action:'deleteCases',ids:ids}).then(function(){ids.forEach(function(i){delete s.dels[i]});save()});
   }).then(function(){
@@ -2023,9 +2024,10 @@ function flush(){
     var idx=caseIndex(),list=[],stamp={},chain=Promise.resolve();
     Object.keys(s.dirty).forEach(function(i){var o=idx[i];if(o&&(isRoutine(o.c)||(s.purgedBefore&&o.d<s.purgedBefore))){delete s.dirty[i];return}if(o&&bodyText(o.c)){list.push(caseRow(o));stamp[i]=s.dirty[i]}else delete s.dirty[i]});
     SY.lastSent=list.length;
+    SY.textChain=chain;
     for(var k=0;k<list.length;k+=150)(function(part){chain=chain.then(function(){return post({action:'upsertCases',cases:part}).then(function(){part.forEach(function(r){if(s.dirty[r.id]===stamp[r.id])delete s.dirty[r.id]});save();paintSync()})})})(list.slice(k,k+150));
     return chain;
-  }).then(function(){
+  }).then(function(){textDone();
     var chain=Promise.resolve();
     unsyncedPhotos().forEach(function(u){chain=chain.then(function(){
       if(u.x.fileId)return;
@@ -2035,11 +2037,12 @@ function flush(){
     })});
     return chain;
   }).then(function(){s.last=Date.now();save()},function(e){SY.err=(e&&e.message)||'ส่งไม่สำเร็จ';SY.timer=setTimeout(flush,30000)})
-  .then(function(){SY.busy=false;paintSync();if(SY.again){SY.again=false;schedule()}});
+  .then(function(){textDone();SY.busy=false;paintSync();if(SY.again){SY.again=false;schedule()}});
+  return all;
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='24 พ.ย. 69 · 1';
+var SY_PULL_GAP=60000,APPVER='25 พ.ย. 69 · 1';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
@@ -2052,7 +2055,7 @@ function hasSkip(){var k=skipInfo();return !!(k.before||k.photosBefore||Object.k
 function maxDate(a,b){return !a?b:!b?a:(a>b?a:b)}
 function syncPull(force,day){
   if(!syOn()||SY.pulling)return Promise.resolve();
-  if(!force&&!day&&SY.pulledAt&&Date.now()-SY.pulledAt<SY_PULL_GAP)return Promise.resolve();
+  if(!force&&SY.pulledAt&&Date.now()-SY.pulledAt<(day?15000:SY_PULL_GAP))return Promise.resolve();
   SY.pulling=true;
   return post(day?{action:'pullAll',date:day}:{action:'pullAll'}).then(function(j){
     if(!j||!j.ok)throw new Error((j&&j.error)||'ดึงข้อมูลไม่ได้');
@@ -2143,8 +2146,9 @@ function fetchPhotos(list,force){
     if(force||d.fail)toast(d.fail?SY.dlErr:'ดึงรูปจากเครื่องอื่นแล้ว '+d.n+' รูป');
   });
 }
-document.addEventListener('visibilitychange',function(){if(!document.hidden)syncPull()});
-setInterval(function(){if(!document.hidden)syncPull()},5*60000);
+/* automatic: only the open report day, which is small and quick; older days come with ดึงข้อมูลกลับจากชีต */
+document.addEventListener('visibilitychange',function(){if(!document.hidden)syncPull(false,store.date)});
+setInterval(function(){if(!document.hidden&&!SY.busy)syncPull(false,store.date)},60000);
 function syncLabel(){
   var s=store.sync;
   if(!s.url||!s.key)return '';
@@ -3385,7 +3389,7 @@ app.addEventListener('drop',function(e){
 var lbEl=document.getElementById('lb');
 lbEl.addEventListener('click',function(e){if(e.target.id==='lbcopy'){e.stopPropagation();copyImage(lbEl.querySelector('img').src);return}this.hidden=true});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')lbEl.hidden=true});
-document.getElementById('date').addEventListener('change',function(){if(this.value){store.date=this.value;save();sel='all';render()}});
+document.getElementById('date').addEventListener('change',function(){if(this.value){store.date=this.value;save();sel='all';render();syncPull(true,store.date)}});
 document.getElementById('m-edit').addEventListener('click',function(){mode='edit';render()});
 
 document.getElementById('m-data').addEventListener('click',function(){mode='data';render()});
@@ -3398,10 +3402,11 @@ document.getElementById('totals').addEventListener('click',function(e){
   if(snb){var rr=snb.getBoundingClientRect(),d=Math.max(rr.width,rr.height),rp=document.createElement('span');rp.className='rip';rp.style.cssText='width:'+d+'px;height:'+d+'px;left:'+(e.clientX-rr.left-d/2)+'px;top:'+(e.clientY-rr.top-d/2)+'px';snb.appendChild(rp);setTimeout(function(){rp.remove()},600)}
   if(snb){
     if(!syOn()){toast('ยังไม่ได้ตั้งค่าซิงก์ ใส่ลิงก์และรหัสลับในหน้าจัดการข้อมูลก่อน');mode='data';render();window.scrollTo(0,0);return}
-    if(SY.busy||SY.pulling){toast('กำลังซิงก์อยู่');return}
+    if(SY.manual){toast('กำลังซิงก์อยู่');return}
     var day=store.date;SY.lastDl='';SY.lastGot=0;SY.lastSent=0;SY.pullErr='';SY.manual=true;paintSync();
     /* only the day on screen: quick, the rest keeps syncing on its own */
-    syncPull(true,day).then(function(){return flush()}).then(function(){SY.manual=false;paintSync();
+    flush();var sendP=SY.textDone||Promise.resolve();
+    Promise.all([syncPull(true,day),sendP]).then(function(){SY.manual=false;paintSync();
       var bb=document.getElementById('syncnow');if(bb&&!SY.err){bb.classList.remove('done');void bb.offsetWidth;bb.classList.add('done');setTimeout(function(){bb.classList.remove('done')},900)}
       if(SY.pullErr||SY.err){bb&&bb.classList.add('bad');toast((SY.pullErr?'ดึงข้อมูลไม่สำเร็จ: '+SY.pullErr:'')+(SY.pullErr&&SY.err?' · ':'')+(SY.err?'ส่งข้อมูลไม่สำเร็จ: '+SY.err:''));return}
       toast('ซิงก์วันที่ '+thaiShort(day)+' แล้ว · ส่งขึ้น '+(SY.lastSent||0)+' เคส · ได้รับใหม่ '+(SY.lastGot||0)+' รายการ'+(SY.dl?' · กำลังโหลดรูป '+SY.dl.total+' รูป':'')+
@@ -3418,7 +3423,7 @@ document.getElementById('totals').addEventListener('click',function(e){
 
 fixTimes();
 render();
-loadPhotos().then(function(){render();schedule();syncPull()});
+loadPhotos().then(function(){render();schedule();syncPull(false,store.date)});
 /* re-measure text boxes once the web font arrives and whenever the window width changes */
 try{document.fonts.ready.then(fitAll)}catch(e){}
 var rzT;window.addEventListener('resize',function(){clearTimeout(rzT);rzT=setTimeout(fitAll,120)});
