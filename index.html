@@ -1918,6 +1918,8 @@ function thaiDate(){return new Date(store.date+'T00:00:00').toLocaleDateString('
 function isFixed(c){return nkey(c)!=='2'}
 /* routine lines (เหตุการณ์ปกติ, LP-RM3 RR โหลดดิ้ง/ล็อบบี้) are not counted as cases */
 function isRoutine(c){return isFixed(c)||!!c.tpl}
+/* guard patrol lines (พบจนท.รปภ.เดินตรวจ…) are not counted and not sent to WhatsApp */
+function isPatrol(c){return /รปภเดินตรวจ/.test(bodyText(c).replace(/[\s.]/g,''))}
 function realN(list){return list.filter(function(c){return !isRoutine(c)}).length}
 function counts(){var p=0,c=0,ph=0;R().projects.forEach(function(x){if(!inShift(x))return;var xs=casesIn(x),r=realN(xs);if(r)p++;c+=r;xs.forEach(function(k){ph+=allPhotos(k).length})});return{p:p,c:c,ph:ph}}
 function bodyText(c){return (c.text||'').replace(LEAD,'').replace(/^เวลา\s*\d{1,2}\s*[.:]\s*\d{2}\s*น?\.?\s*/,'').trim()}
@@ -2123,7 +2125,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='3 ธ.ค. 69 · 5';
+var SY_PULL_GAP=60000,APPVER='3 ธ.ค. 69 · 6';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
@@ -2687,7 +2689,7 @@ function dataUnlocked(){try{return sessionStorage.getItem('cctv-data-unlock')===
 function waName(p){return (p.rname||p.name||'').trim()}
 function waText(p,c){return waName(p)+'\n'+caseText(c).replace(/^♦️?\s*/,'')}
 function waList(){
-  var out=[];R().projects.forEach(function(p){casesIn(p).forEach(function(c){if(isRoutine(c)||!bodyText(c))return;out.push({p:p,c:c})})});
+  var out=[];R().projects.forEach(function(p){casesIn(p).forEach(function(c){if(isRoutine(c)||!bodyText(c)||isPatrol(c))return;out.push({p:p,c:c})})});
   function k(o){var m=hmMin(o.c.time);return m==null?9999:(m-420+1440)%1440}
   out.sort(function(a,b){return k(a)-k(b)});return out;
 }
@@ -3218,7 +3220,7 @@ function askDup(list,cb){
 function openSummary(){
   var ps=sortedProjects().filter(inShift),un=[],sent=[],none=[],nop=[],tot=0;
   ps.forEach(function(p){var vl=casesIn(p);tot+=realN(vl);if(!vl.length){none.push(p);return}(isSent(p)?sent:un).push(p);
-    vl.forEach(function(c){if(!isRoutine(c)&&bodyText(c)&&!allPhotos(c).length)nop.push({p:p,c:c})})});
+    vl.forEach(function(c){if(!isRoutine(c)&&!isPatrol(c)&&bodyText(c)&&!allPhotos(c).length)nop.push({p:p,c:c})})});
   var shiftL={all:'ทั้งวัน',day:'กลางวัน',night:'กลางคืน'}[curShift()]||'';
   var li=function(p,extra,cid){return '<button type="button" class="sumi" data-go="'+p.id+'"'+(cid?' data-gc="'+cid+'"':'')+'><b>'+esc(p.name)+'</b><span>'+extra+'</span></button>'};
   var h='<div class="sumst"><div><b>'+tot+'</b><span>เคสทั้งหมด</span></div><div><b>'+sent.length+'/'+(un.length+sent.length)+'</b><span>โครงการที่ส่งแล้ว</span></div><div class="'+(un.length?'w':'')+'"><b>'+un.length+'</b><span>ยังไม่ส่ง</span></div><div class="'+(nop.length?'w':'')+'"><b>'+nop.length+'</b><span>เคสไม่มีรูป</span></div></div>'+
@@ -3252,9 +3254,9 @@ function monthCounts(ym){
   var days=[];
   for(var d=1;d<=nd;d++){var rp=store.reports[ym+'-'+('0'+d).slice(-2)],cnt=new Map();have.push(!!rp);days.push(cnt);if(!rp)continue;
     rp.projects.forEach(function(p){if(!p.name)return;var sp=COUNT_SPLIT[norm(p.name)];
-      if(!sp){var r=rowFor(p.name);cnt.set(r,(cnt.get(r)||0)+realN(p.cases));return}
+      if(!sp){var r=rowFor(p.name);cnt.set(r,(cnt.get(r)||0)+p.cases.filter(function(c){return !isRoutine(c)&&!isPatrol(c)}).length);return}
       sp.forEach(function(x){var r=rowFor(x[1]);if(!cnt.has(r))cnt.set(r,0)});
-      p.cases.forEach(function(c){if(isRoutine(c))return;var t=bodyText(c),hit=sp.filter(function(x){return x[0].test(t)})[0];
+      p.cases.forEach(function(c){if(isRoutine(c)||isPatrol(c))return;var t=bodyText(c),hit=sp.filter(function(x){return x[0].test(t)})[0];
         var r=hit?rowFor(hit[1]):rowFor(p.name+' (แยกไม่ได้)');cnt.set(r,(cnt.get(r)||0)+1)})})}
   extra.sort(function(a,b){return a.name.localeCompare(b.name,'th')});rows=rows.concat(extra);
   rows.forEach(function(r){for(var d=0;d<nd;d++){if(!have[d]){r.cells.push('');continue}var n=days[d].get(r)||0;r.sum+=n;r.cells.push(n||'-')}});
@@ -3269,7 +3271,7 @@ function monthStaff(ym){
   STAFF_ORDER.forEach(function(nm){var r={name:nm,cells:[],sum:0};rows.push(r);by[nm]=r});
   var rowFor=function(nm){if(!by[nm]){by[nm]={name:nm,cells:[],sum:0,extra:true};extra.push(by[nm])}return by[nm]},days=[];
   for(var d=1;d<=nd;d++){var rp=store.reports[ym+'-'+('0'+d).slice(-2)],cnt=new Map();have.push(!!rp);days.push(cnt);if(!rp)continue;
-    rp.projects.forEach(function(p){p.cases.forEach(function(c){if(isRoutine(c)||!bodyText(c))return;var r=rowFor(String(c.by||'').trim()||NONE);cnt.set(r,(cnt.get(r)||0)+1)})})}
+    rp.projects.forEach(function(p){p.cases.forEach(function(c){if(isRoutine(c)||!bodyText(c)||isPatrol(c))return;var r=rowFor(String(c.by||'').trim()||NONE);cnt.set(r,(cnt.get(r)||0)+1)})})}
   extra.sort(function(a,b){return a.name===NONE?1:b.name===NONE?-1:a.name.localeCompare(b.name,'th')});rows=rows.concat(extra);
   rows.forEach(function(r){for(var d=0;d<nd;d++){if(!have[d]){r.cells.push('');continue}var n=days[d].get(r)||0;r.sum+=n;r.cells.push(n||'-')}});
   var col=[];for(var d=0;d<nd;d++){var t=0;rows.forEach(function(r){if(typeof r.cells[d]==='number')t+=r.cells[d]});col.push(have[d]?t:'')}
@@ -3288,7 +3290,7 @@ function monthHTML(){
   return '<article class="sheet cnt-sheet"><header><p class="kick">นับเคสรายวัน</p><h2>จำนวนเคส '+mname(cntMonth)+'</h2>'+
     '<div class="seg tabs cntseg" role="group" aria-label="นับตาม"><button type="button" data-act="cnt-view" data-v="proj" aria-pressed="'+!st+'">ตามโครงการ</button><button type="button" data-act="cnt-view" data-v="staff" aria-pressed="'+st+'">ตามพนักงาน</button></div>'+
     (st?'<p class="sub">นับตามชื่อผู้กรอกบนแต่ละเคส เรียงตามไฟล์ EOC · ไม่นับบรรทัดเหตุการณ์ปกติ · เคสที่ไม่มีชื่ออยู่แถว ไม่ระบุชื่อ (กดชื่อบนการ์ดเคสเพื่อใส่ชื่อ) · <b>กดเลขวันที่ เพื่อคัดลอกทั้งคอลัมน์</b></p>':'')+
-    (st?'':'<p class="sub">เรียงตามไฟล์ EOC · นับเฉพาะเหตุการณ์ ไม่นับบรรทัดเหตุการณ์ปกติ · ขีด = ไม่มีเคส · ช่องว่าง = ยังไม่มีข้อมูลวันนั้นในเครื่องนี้ · <b>กดเลขวันที่ เพื่อคัดลอกทั้งคอลัมน์</b></p>')+
+    (st?'':'<p class="sub">เรียงตามไฟล์ EOC · นับเฉพาะเหตุการณ์ ไม่นับบรรทัดเหตุการณ์ปกติและ จนท.รปภ.เดินตรวจ · ขีด = ไม่มีเคส · ช่องว่าง = ยังไม่มีข้อมูลวันนั้นในเครื่องนี้ · <b>กดเลขวันที่ เพื่อคัดลอกทั้งคอลัมน์</b></p>')+
     '<div class="rowb"><select id="cntm" class="msel" aria-label="เลือกเดือน">'+ml.map(function(m){return '<option value="'+m+'"'+(m===cntMonth?' selected':'')+'>'+mname(m)+'</option>'}).join('')+'</select>'+
     '<button type="button" class="btn pri" data-act="cnt-day" data-d="'+(today||'')+'"'+(today?'':' disabled')+'>คัดลอกคอลัมน์วันนี้</button><button type="button" class="btn" data-act="cnt-add">บวกกับตัวเลขใน Excel</button><button type="button" class="btn" data-act="cnt-copy">คัดลอกทั้งตาราง</button><span class="msg">รวม '+mc.total+' เคส</span></div></header>'+
     (mc.rows.length?'<div class="cntwrap"><table class="cnt"><thead><tr>'+th+'</tr></thead><tbody>'+body+foot+'</tbody></table></div>':'<p class="empty">ยังไม่มีข้อมูลในเดือนนี้</p>')+'</article>';
