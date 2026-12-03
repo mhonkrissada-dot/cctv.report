@@ -1680,9 +1680,11 @@ function ensureProjects(){
 /* ---------- read the time from the text ---------- */
 var LEAD=/^[\s♦◆◇•▪\-*\u2022\ufe0f]+/;
 var TP=/^[\s♦◆◇•▪\-*•️]*เวลา\s*(\d{1,2})\s*[.:]\s*(\d{2})\s*น?\.?\s*/;
+/* letters typed or pasted in place of digits (O→0, l/I→1, Thai digits) inside "เวลา.." */
+function fixTimeDigits(t){return String(t||'').replace(/เวลา(\s*)([0-9OoQDIl|๐-๙]{1,2})(\s*[.:]\s*)([0-9OoQDIl|๐-๙]{2})/g,function(m,a,h,sep,mi){function d(x){return x.replace(/[OoQD]/g,'0').replace(/[Il|]/g,'1').replace(/[๐-๙]/g,function(c){return String(c.charCodeAt(0)-3664)})}return 'เวลา'+a+d(h)+sep+d(mi)})}
 function splitTimed(text){
   var out=[],lead=[];
-  String(text||'').split(/\r?\n/).forEach(function(l){
+  String(fixTimeDigits(text)).split(/\r?\n/).forEach(function(l){
     var m=l.match(TP);
     if(m){out.push({time:('0'+m[1]).slice(-2)+':'+m[2],full:'♦️ '+l.replace(LEAD,'').trim()})}
     else if(out.length){if(l.trim())out[out.length-1].full+=' '+l.trim()}
@@ -2131,7 +2133,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='3 ธ.ค. 69 · 10';
+var SY_PULL_GAP=60000,APPVER='4 ธ.ค. 69 · 1';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
@@ -2822,7 +2824,7 @@ app.addEventListener('input',function(e){
   if(f==='rname'){p.rname=t.value;save();refreshMsgs();return}
   if(f==='name'){p.name=t.value}
   else if(f==='mode'){p.mode=t.value}
-  else{var c=findC(t,p);if(!c)return;if(f==='text'&&(isFixed(c)||c.tpl)&&t.readOnly)return;c[f]=t.value;if(f==='time'&&t.value)pinShift(c);var td=tplDef(p,c);if(td&&(f==='time'||f==='ret')&&t.value){c.text=tplText(td,c);var tx3=document.getElementById('x-'+c.id);if(tx3)tx3.value=c.text;markP(p);save();return}if(f==='time'&&t.value&&!isFixed(c)&&TP.test(c.text||'')){c.text=c.text.replace(/เวลา\s*\d{1,2}\s*[.:]\s*\d{2}/,'เวลา'+hhmm(t.value));var tx2=document.getElementById('x-'+c.id);if(tx2)tx2.value=c.text}if(f==='text'){if(/^insertFrom/.test(e.inputType||'')&&applyTime(p,c,true))return;fit(t)}}
+  else{var c=findC(t,p);if(!c)return;if(f==='text'&&(isFixed(c)||c.tpl)&&t.readOnly)return;c[f]=t.value;if(f==='time'&&t.value)pinShift(c);var td=tplDef(p,c);if(td&&(f==='time'||f==='ret')&&t.value){c.text=tplText(td,c);var tx3=document.getElementById('x-'+c.id);if(tx3)tx3.value=c.text;markP(p);save();return}if(f==='time'&&t.value&&!isFixed(c)&&TP.test(fixTimeDigits(c.text))){c.text=fixTimeDigits(c.text);c.text=c.text.replace(/เวลา\s*\d{1,2}\s*[.:]\s*\d{2}/,'เวลา'+hhmm(t.value));var tx2=document.getElementById('x-'+c.id);if(tx2)tx2.value=c.text}if(f==='text'){if(/^insertFrom/.test(e.inputType||'')&&applyTime(p,c,true))return;var lm=fixTimeDigits(t.value).match(TP);if(lm&&!isFixed(c)){var lt=('0'+lm[1]).slice(-2)+':'+lm[2];if(+lm[1]<24&&+lm[2]<60&&lt!==c.time){c.time=lt;pinShift(c);var ti=document.getElementById('t-'+c.id);if(ti)ti.value=lt}}fit(t)}}
   markP(p);save();refreshRail();refreshMsgs();
 });
 app.addEventListener('change',function(e){
