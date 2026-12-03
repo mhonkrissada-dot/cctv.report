@@ -1625,11 +1625,35 @@ function pasteFromClipboard(caseId){
 }
 function addPhotos(caseId,files){
   var list=Array.prototype.filter.call(files,function(f){return /^image\//.test(f.type)});
+  if(list.length&&!(photoMap[caseId]||[]).length)setTimeout(function(){timeFromPhoto(caseId,list[0])},50);
   return Promise.all(list.map(function(f,i){return shrink(f).then(function(d){
     var rec={id:uid(),caseId:caseId,data:d,t:Date.now()+i};
     (photoMap[caseId]=photoMap[caseId]||[]).push(rec);
     return tx('readwrite',function(s){return s.put(rec)});
   }).catch(function(){})})).then(function(){render();schedule()});
+}
+/* ---------- use the photo's time: from the file name, else the file's saved time (HikCentral snapshots) ---------- */
+function photoClock(f){
+  var m=String(f.name||'').match(/20\d{2}[-_.]?[01]\d[-_.]?[0-3]\d[-_ T]?([01]\d|2[0-3])[-_.:]?([0-5]\d)[-_.:]?[0-5]\d/);
+  if(m)return {t:m[1]+':'+m[2],src:'ชื่อไฟล์'};
+  var lm=+f.lastModified||0,age=Date.now()-lm;
+  if(lm&&!/^image\.(png|jpe?g)$/i.test(f.name||'')&&age>60000&&age<86400000){var d=new Date(lm);return {t:('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2),src:'เวลาไฟล์'}}
+  return null;
+}
+function timeFromPhoto(caseId,file){
+  var hit=photoClock(file),f0=findCase(caseId);if(!f0||isRoutine(f0.c))return;
+  if(!hit)return;
+  Promise.resolve(hit).then(function(h){
+    var f=findCase(caseId);if(!f)return;
+    var c=f.c,old=c.time;if(old===h.t)return;
+    c.time=h.t;pinShift(c);
+    var tx0=fixTimeDigits(c.text);
+    if(TP.test(tx0))c.text=tx0.replace(/เวลา\s*\d{1,2}\s*[.:]\s*\d{2}/,'เวลา'+hhmm(h.t));
+    else{var b=(c.text||'').replace(LEAD,'').trim();c.text='♦️ เวลา'+hhmm(h.t)+'น. '+b}
+    var ti=document.getElementById('t-'+c.id),tx=document.getElementById('x-'+c.id);if(ti)ti.value=c.time;if(tx&&document.activeElement!==tx)tx.value=c.text;
+    markP(f.p);save();softRender();
+    toast('ตั้งเวลาตาม'+h.src+' '+hhmm(h.t)+' น.'+(old?' (เดิม '+hhmm(old)+')':''));
+  });
 }
 function delPhoto(caseId,id,remote){
   var rec=(photoMap[caseId]||[]).filter(function(p){return p.id===id})[0];
@@ -2133,7 +2157,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='4 ธ.ค. 69 · 1';
+var SY_PULL_GAP=60000,APPVER='4 ธ.ค. 69 · 2';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
