@@ -1632,7 +1632,7 @@ function addPhotos(caseId,files){
     return tx('readwrite',function(s){return s.put(rec)});
   }).catch(function(){})})).then(function(){render();schedule()});
 }
-/* ---------- use the photo's time: from the file name, else the file's saved time (HikCentral snapshots) ---------- */
+/* ---------- use the photo's time: file name → file's saved time → the clock printed on the picture ---------- */
 function photoClock(f){
   var m=String(f.name||'').match(/20\d{2}[-_.]?[01]\d[-_.]?[0-3]\d[-_ T]?([01]\d|2[0-3])[-_.:]?([0-5]\d)[-_.:]?[0-5]\d/);
   if(m)return {t:m[1]+':'+m[2],src:'ชื่อไฟล์'};
@@ -1640,11 +1640,64 @@ function photoClock(f){
   if(lm&&!/^image\.(png|jpe?g)$/i.test(f.name||'')&&age>60000&&age<86400000){var d=new Date(lm);return {t:('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2),src:'เวลาไฟล์'}}
   return null;
 }
+var TESS=null,TW=null;
+function loadTess(){
+  if(window.Tesseract)return Promise.resolve(window.Tesseract);
+  if(TESS)return TESS;
+  TESS=new Promise(function(ok,no){var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=function(){ok(window.Tesseract)};sc.onerror=function(){TESS=null;no(new Error('load'))};document.head.appendChild(sc)});
+  return TESS;
+}
+function tessWorker(){
+  if(TW)return TW;
+  TW=loadTess().then(function(T){return T.createWorker('eng')}).then(function(w){return Promise.resolve(w.setParameters({tessedit_char_whitelist:'0123456789:-/. ',tessedit_pageseg_mode:'11'})).then(function(){return w})});
+  TW.catch(function(){TW=null});return TW;
+}
+/* white on-screen clock text → black on white; drop filled blobs (lamps, signs) and big shapes */
+function osdCanvas(bmp,y0,y1,th){
+  var W=bmp.width,H=bmp.height,k=W>=1000?Math.min(1,1920/W):1600/W,sy=Math.round(H*y0),sh=Math.max(1,Math.round(H*(y1-y0)));
+  var cw=Math.round(W*k),ch=Math.round(sh*k),cv=document.createElement('canvas');cv.width=cw;cv.height=ch;
+  var g=cv.getContext('2d');g.drawImage(bmp,0,sy,W,sh,0,0,cw,ch);
+  var id=g.getImageData(0,0,cw,ch),d=id.data,n=cw*ch,m=new Uint8Array(n),keep=new Uint8Array(n),lab=new Int32Array(n),st=new Int32Array(n),i;
+  for(i=0;i<n;i++){var o=i*4;m[i]=(0.299*d[o]+0.587*d[o+1]+0.114*d[o+2])>th?1:0}
+  var L=0;
+  for(i=0;i<n;i++){if(!m[i]||lab[i])continue;L++;var sp=0,pix=[],x0=1e9,x1=-1,y0b=1e9,y1b=-1;st[sp++]=i;lab[i]=L;
+    while(sp){var q=st[--sp],x=q%cw,y=(q/cw)|0;pix.push(q);if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0b)y0b=y;if(y>y1b)y1b=y;
+      if(x>0&&m[q-1]&&!lab[q-1]){lab[q-1]=L;st[sp++]=q-1}if(x<cw-1&&m[q+1]&&!lab[q+1]){lab[q+1]=L;st[sp++]=q+1}
+      if(y>0&&m[q-cw]&&!lab[q-cw]){lab[q-cw]=L;st[sp++]=q-cw}if(y<ch-1&&m[q+cw]&&!lab[q+cw]){lab[q+cw]=L;st[sp++]=q+cw}}
+    var bh=y1b-y0b+1,bw=x1-x0+1,a=pix.length,fill=a/(bh*bw),small=bh<=12&&bw<=12;
+    if(a<6||(!small&&fill>0.7)||bh>60||bw>80)continue;
+    pix.forEach(function(q){keep[q]=1});
+  }
+  for(i=0;i<n;i++){var v=keep[i]?0:255,o2=i*4;d[o2]=d[o2+1]=d[o2+2]=v;d[o2+3]=255}
+  g.putImageData(id,0,0);return cv;
+}
+function pastWithin(t,h){var now=new Date(),a=now.getHours()*60+now.getMinutes(),b=hmMin(t);if(b==null)return false;var back=(a-b+1440)%1440;return back<=h*60}
+function clockIn(tx){
+  var m=tx.match(/(?:^|[^\d])([01]?\d|2[0-3])\s?:\s?([0-5]\d)\s?:\s?([0-5]\d)(?!\d)/);if(m)return ('0'+m[1]).slice(-2)+':'+m[2];
+  var m2=tx.match(/(?:^|\s)([01]\d|2[0-3])([:\d])([0-5]\d)([:\d])([0-5]\d)(?=\s|$)/);if(m2&&(m2[2]===':'||m2[4]===':'))return m2[1]+':'+m2[3];
+  return null;
+}
+function readClock(file){
+  if(!window.createImageBitmap)return Promise.resolve(null);
+  return Promise.all([createImageBitmap(file),tessWorker()]).then(function(r){
+    var bmp=r[0],w=r[1],passes=[[0,0.13,200],[0,0.13,165],[0.87,1,200],[0.87,1,165]],k=0;
+    function next(){
+      if(k>=passes.length)return null;var ps=passes[k++];
+      return w.recognize(osdCanvas(bmp,ps[0],ps[1],ps[2])).then(function(res){
+        var t=clockIn(String(res&&res.data&&res.data.text||''));
+        if(t&&pastWithin(t,12))return {t:t,src:'ภาพ'};
+        return next();
+      });
+    }
+    return next();
+  }).catch(function(){return null});
+}
 function timeFromPhoto(caseId,file){
   var hit=photoClock(file),f0=findCase(caseId);if(!f0||isRoutine(f0.c))return;
-  if(!hit)return;
-  Promise.resolve(hit).then(function(h){
+  var go=hit?Promise.resolve(hit):(toast('กำลังอ่านเวลาในภาพ…'),readClock(file));
+  go.then(function(h){
     var f=findCase(caseId);if(!f)return;
+    if(!h){toast('อ่านเวลาในภาพไม่ได้ ใช้เวลาเดิม '+hhmm(f.c.time||''));return}
     var c=f.c,old=c.time;if(old===h.t)return;
     c.time=h.t;pinShift(c);
     var tx0=fixTimeDigits(c.text);
@@ -2157,7 +2210,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='4 ธ.ค. 69 · 2';
+var SY_PULL_GAP=60000,APPVER='4 ธ.ค. 69 · 3';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
