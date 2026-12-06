@@ -1574,9 +1574,10 @@ if(!store||!store.reports){
   store={date:TODAY,reports:{}};
   store.reports[TODAY]={projects:parse(SEED).map(function(p){p.id=uid();p.cases.sort(byTime);return p})};
 }
-/* the report day runs 07:00 → 07:00: the day shift and the evening part of the night shift use today,
-   after midnight until 07:00 the night shift still belongs to yesterday (month and year roll over by themselves) */
-function workDate(now){var t=new Date((now||new Date()).getTime());if(t.getHours()<7)t.setDate(t.getDate()-1);return t.getFullYear()+'-'+('0'+(t.getMonth()+1)).slice(-2)+'-'+('0'+t.getDate()).slice(-2)}
+/* which report date is open: the day shift sends its report before 23:00 (today),
+   the night shift sends its report 07:00–09:00 the next morning, so until 09:00 the open date is still yesterday
+   (month and year roll over by themselves) */
+function workDate(now){var t=new Date((now||new Date()).getTime());if(t.getHours()<9)t.setDate(t.getDate()-1);return t.getFullYear()+'-'+('0'+(t.getMonth()+1)).slice(-2)+'-'+('0'+t.getDate()).slice(-2)}
 store.date=workDate();store.autoDate=store.date;
 var mode='edit',sel='all',photoMap={};
 store.sync=store.sync||{};['dirty','dels','pdels'].forEach(function(k){store.sync[k]=store.sync[k]||{}});store.sync.n=store.sync.n||0;
@@ -2218,7 +2219,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='6 ธ.ค. 69 · 2';
+var SY_PULL_GAP=60000,APPVER='6 ธ.ค. 69 · 3';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
