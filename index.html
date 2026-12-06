@@ -1463,6 +1463,10 @@ html[data-theme=dark] .btn.pri,html[data-theme=dark] .btn.dark,html[data-theme=d
 }
 .wachk{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:8px;min-height:36px;padding:0 12px;font:inherit;font-size:13px;cursor:pointer}
 .wachk[aria-pressed=true]{color:var(--ok);border-color:currentColor}
+
+#msgdlg .mbox.wide{width:min(1240px,96vw)!important;max-width:min(1240px,96vw)!important}
+.sumcnt{margin-top:16px;border-top:1px solid var(--line2);padding-top:8px}
+.sumcnt .cnt-sheet{margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;max-width:none!important}
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="fold" viewBox="0 0 20 16"><path d="M1 2.5A1.5 1.5 0 0 1 2.5 1H7l2 2h8.5A1.5 1.5 0 0 1 19 4.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 1 13.5z"/></symbol></svg>
 <datalist id="folders"></datalist>
@@ -2214,7 +2218,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='6 ธ.ค. 69 · 1';
+var SY_PULL_GAP=60000,APPVER='6 ธ.ค. 69 · 2';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
@@ -3002,13 +3006,7 @@ app.addEventListener('click',function(e){
     save();toast((act==='old-all'?'ลบข้อมูล ':'ลบรูป ')+ds.length+' วันในเครื่องนี้แล้ว · ในชีตยังอยู่ครบ');render();
     if(all&&act==='old-photos')syncPull(true,keep);
   }
-  else if(act==='cnt-view'){cntView=b.dataset.v;render()}
-  else if(act==='cnt-day'){var dd=+b.dataset.d;if(!dd)return;var mc2=curMC();
-    var colv=mc2.rows.slice(0,baseN()).map(function(r){var v=r.cells[dd-1];return v===''?'-':v});
-    copyText(colv.join('\n'),'คัดลอกวันที่ '+dd+' แล้ว ('+colv.length+' แถว) วางในช่องวันที่ '+dd+' แถวแรกของ Excel ได้เลย'+(mc2.extra?' · มี'+(cntView==='staff'?'ชื่อ':'โครงการ')+'นอกไฟล์ '+mc2.extra+' แถวไม่ได้คัดลอก':''));
-    var hb=document.querySelectorAll('.cnt [data-d="'+dd+'"]');hb.forEach(function(x){x.classList.add('copied');setTimeout(function(){x.classList.remove('copied')},900)})}
-  else if(act==='cnt-add'){var tdd=store.date.slice(0,7)===cntMonth?+store.date.slice(8,10):1;openAddDay(tdd)}
-  else if(act==='cnt-copy'){copyText(monthTSV(),'คัดลอกตารางจำนวนเคสแล้ว วางใน Excel ได้เลย')}
+  else if(/^cnt-/.test(act)){if(cntAct(act,b))render()}
   else if(act==='sy-pullall'){
     if(!syOn()){toast('ใส่ลิงก์ รหัสลับ และติ๊ก ส่งอัตโนมัติ ก่อน');return}
     if(hasSkip()&&!arm(b,'ยืนยันดึงทุกวันกลับมา'))return;
@@ -3323,11 +3321,27 @@ function openSummary(){
   var txt='สรุปกะ'+shiftL+' วันที่ '+thaiShort(store.date)+'\nเคสทั้งหมด '+tot+' · ส่งแล้ว '+sent.length+'/'+(un.length+sent.length)+' โครงการ'+
     '\nยังไม่ส่ง: '+(un.length?un.map(function(p){return p.name}).join(', '):'-')+
     '\nเคสที่ยังไม่มีรูป: '+(nop.length?nop.map(function(x){return x.p.name+' '+hhmm(x.c.time)}).join(', '):'-');
-  openDlg('สรุปก่อนปิดกะ · '+shiftL+' '+thaiShort(store.date),h,'<button type="button" class="btn" data-m="close">ปิด</button><button type="button" class="btn pri" data-m="copy">คัดลอกสรุป</button>',function(m,b){
+  h+='<div class="sumcnt">'+monthHTML()+'</div>';
+  var sd=openDlg('สรุปก่อนปิดกะ · '+shiftL+' '+thaiShort(store.date),h,'<button type="button" class="btn" data-m="close">ปิด</button><button type="button" class="btn pri" data-m="copy">คัดลอกสรุป</button>',function(m,b){
     if(m==='copy'){copyText(txt,'คัดลอกสรุปกะแล้ว');return}
     if(m==='go'&&b){closeMsg();mode='edit';sel=b.dataset.go;selAllChosen=false;render();
       var n=b.dataset.gc&&app.querySelector('.case[data-c="'+b.dataset.gc+'"]');if(n){n.classList.add('target');window.scrollTo({top:n.getBoundingClientRect().top+window.scrollY-140,behavior:'instant'})}else window.scrollTo(0,0)}
   });
+  sd.querySelector('.mbox').classList.add('wide');
+  var redraw=function(){var w=sd.querySelector('.sumcnt');if(w)w.innerHTML=monthHTML()};
+  sd.addEventListener('click',function(e){var b=e.target.closest('[data-act^="cnt-"]');if(!b)return;e.stopPropagation();if(cntAct(b.dataset.act,b))redraw()});
+  sd.addEventListener('change',function(e){if(e.target.id==='cntm'){cntMonth=e.target.value;redraw()}});
+}
+/* count-table buttons (data page and shift summary); true = table needs redrawing */
+function cntAct(act,b){
+  if(act==='cnt-view'){cntView=b.dataset.v;return true}
+  else if(act==='cnt-day'){var dd=+b.dataset.d;if(!dd)return false;var mc2=curMC();
+    var colv=mc2.rows.slice(0,baseN()).map(function(r){var v=r.cells[dd-1];return v===''?'-':v});
+    copyText(colv.join('\n'),'คัดลอกวันที่ '+dd+' แล้ว ('+colv.length+' แถว) วางในช่องวันที่ '+dd+' แถวแรกของ Excel ได้เลย'+(mc2.extra?' · มี'+(cntView==='staff'?'ชื่อ':'โครงการ')+'นอกไฟล์ '+mc2.extra+' แถวไม่ได้คัดลอก':''));
+    var hb=document.querySelectorAll('.cnt [data-d="'+dd+'"]');hb.forEach(function(x){x.classList.add('copied');setTimeout(function(){x.classList.remove('copied')},900)})}
+  else if(act==='cnt-add'){var tdd=store.date.slice(0,7)===cntMonth?+store.date.slice(8,10):1;openAddDay(tdd)}
+  else if(act==='cnt-copy'){copyText(monthTSV(),'คัดลอกตารางจำนวนเคสแล้ว วางใน Excel ได้เลย')}
+  return false;
 }
 /* cases per project per day for one month, like the monthly sheet */
 var cntMonth='';
