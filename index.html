@@ -2266,7 +2266,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='9 ธ.ค. 69 · 5';
+var SY_PULL_GAP=60000,APPVER='9 ธ.ค. 69 · 6';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
@@ -3788,7 +3788,9 @@ var lbEl=document.getElementById('lb');
 lbEl.addEventListener('click',function(e){if(e.target.id==='lbcopy'){e.stopPropagation();copyImage(lbEl.querySelector('img').src);return}this.hidden=true});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')lbEl.hidden=true});
 /* keep following the clock while the app stays open (only if the date was not picked by hand) */
-function followDate(){var w=workDate();if(w===store.autoDate)return;var follow=store.date===store.autoDate;store.autoDate=w;if(follow){store.date=w;save();sel='all';render();syncPull(true,w);toast('เปลี่ยนเป็นวันรายงาน '+thaiShort(w)+' ให้แล้ว')}else save()}
+function followDate(){var w=workDate();if(w===store.autoDate)return;
+  /* the night shift sends its report from 07:00: an app left open keeps yesterday until 09:00 (a fresh open or refresh still shows today) */
+  if(new Date().getHours()<9&&store.date===store.autoDate)return;var follow=store.date===store.autoDate;store.autoDate=w;if(follow){store.date=w;save();sel='all';render();syncPull(true,w);toast('เปลี่ยนเป็นวันรายงาน '+thaiShort(w)+' ให้แล้ว')}else save()}
 setInterval(followDate,30000);document.addEventListener('visibilitychange',function(){if(!document.hidden)followDate()});
 document.getElementById('date').addEventListener('change',function(){if(this.value){store.date=this.value;save();sel='all';render();syncPull(true,store.date)}});
 document.getElementById('m-edit').addEventListener('click',function(){mode='edit';render()});
