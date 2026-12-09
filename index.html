@@ -1476,6 +1476,8 @@ html[data-theme=dark] .btn.pri,html[data-theme=dark] .btn.dark,html[data-theme=d
 #duebar .duep{border:1px solid #E7A46A;background:#fff;color:#7A3A06;border-radius:8px;padding:4px 10px;font:inherit;font-weight:600;cursor:pointer}
 #duebar .duep:hover{background:#FFE7D1}
 #duebar .dueoff{color:inherit}
+#duebar.open{border-color:#E26A2C;background:#FFE9DA}
+html[data-theme=dark] #duebar.open{background:#3A1E0A;border-color:#B5541E}
 html[data-theme=dark] #duebar{background:#2A1A0C;border-color:#7A4A1E;color:#FFC994}
 html[data-theme=dark] #duebar .duep{background:#1A1006;color:#FFC994;border-color:#7A4A1E}
 .phr{display:flex;flex-wrap:nowrap;gap:8px;align-items:center;margin:12px 16px 0;padding:0 0 6px;overflow-x:auto;scrollbar-width:thin;scroll-behavior:smooth;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}
@@ -2266,7 +2268,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='10 ธ.ค. 69 · 1';
+var SY_PULL_GAP=60000,APPVER='10 ธ.ค. 69 · 2';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
@@ -2878,28 +2880,33 @@ document.addEventListener('keydown',function(e){
 });
 
 /* ---------- reminder before the report deadline: day shift sends at 19:00, night shift at 07:00 ---------- */
-function dueNow(){var d=new Date(),m=d.getHours()*60+d.getMinutes();
-  if(m>=18*60+30&&m<19*60)return {sh:'day',lbl:'กะเช้า',by:'19.00',left:19*60-m};
-  if(m>=6*60+30&&m<7*60)return {sh:'night',lbl:'กะดึก',by:'07.00',left:7*60-m};return null}
-function unsentIn(sh){var r=R(),sent=r.sent||{};
-  return sortedProjects().filter(function(p){var m=p.mode||'';if(m&&m!=='24'&&m!==sh)return false;
+/* report window: send from 07:00 / 19:00, must be done before 07:30 / 19:30; the bar shows from 30 min before until the deadline */
+function isoOf(t){return t.getFullYear()+'-'+('0'+(t.getMonth()+1)).slice(-2)+'-'+('0'+t.getDate()).slice(-2)}
+function dueNow(){var d=new Date(),m=d.getHours()*60+d.getMinutes(),y=new Date(d.getTime());y.setDate(y.getDate()-1);
+  if(m>=18*60+30&&m<19*60+30)return {sh:'day',lbl:'กะเช้า',from:'19.00',by:'19.30',open:m>=19*60,left:(m>=19*60?19*60+30:19*60)-m,date:isoOf(d)};
+  if(m>=6*60+30&&m<7*60+30)return {sh:'night',lbl:'กะดึก',from:'07.00',by:'07.30',open:m>=7*60,left:(m>=7*60?7*60+30:7*60)-m,date:isoOf(y)};
+  return null}
+function unsentIn(sh,date){var r=store.reports[date];if(!r)return [];var sent=r.sent||{};
+  return (r.projects||[]).filter(function(p){var m=p.mode||'';if(m&&m!=='24'&&m!==sh)return false;
     var has=p.cases.some(function(c){return m===sh||caseShift(c)===sh});
     return has&&!sent[p.id+'@'+sh]&&!sent[p.id]})}
 function paintDue(){
   var el=document.getElementById('duebar');if(!el)return;var d=dueNow();
   var off='';try{off=sessionStorage.getItem('cctv-due-off')||''}catch(e){}
-  var tag=d?store.date+'@'+d.sh:'';
-  if(!d||off===tag){el.hidden=true;el.innerHTML='';return}
-  var l=unsentIn(d.sh);
+  if(!d||off===d.date+'@'+d.sh+(d.open?'@open':'')){el.hidden=true;el.innerHTML='';return}
+  var l=unsentIn(d.sh,d.date);
   if(!l.length){el.hidden=true;el.innerHTML='';return}
   el.hidden=false;
-  el.innerHTML='<span class="dueic">⏰</span><div class="duetx"><b>อีก '+d.left+' นาที หมดเวลาส่งรายงาน'+d.lbl+' (ก่อน '+d.by+' น.)</b><span>ยังไม่ส่ง '+l.length+' โครงการ:</span>'+
-    l.map(function(p){return '<button type="button" class="duep" data-due="'+p.id+'" data-sh="'+d.sh+'">'+esc(p.name)+'</button>'}).join('')+'</div>'+
+  var head=d.open?'ถึงเวลาส่งรายงาน'+d.lbl+' · เหลืออีก '+d.left+' นาที (ส่งก่อน '+d.by+' น.)':'อีก '+d.left+' นาที ถึงเวลาส่งรายงาน'+d.lbl+' (ส่ง '+d.from+'–'+d.by+' น.)';
+  el.classList.toggle('open',d.open);
+  el.innerHTML='<span class="dueic">⏰</span><div class="duetx"><b>'+head+'</b><span>ยังไม่ส่ง '+l.length+' โครงการ'+(d.date!==store.date?' ของวันที่ '+thaiShort(d.date):'')+':</span>'+
+    l.map(function(p){return '<button type="button" class="duep" data-due="'+p.id+'" data-sh="'+d.sh+'" data-dd="'+d.date+'">'+esc(p.name)+'</button>'}).join('')+'</div>'+
     '<button type="button" class="ghost dueoff" data-due="off" aria-label="ซ่อนการเตือนรอบนี้" title="ซ่อนการเตือนรอบนี้">✕</button>';
 }
 document.getElementById('duebar').addEventListener('click',function(e){
   var b=e.target.closest('[data-due]');if(!b)return;
-  if(b.dataset.due==='off'){var d=dueNow();try{sessionStorage.setItem('cctv-due-off',d?store.date+'@'+d.sh:'')}catch(x){}paintDue();return}
+  if(b.dataset.due==='off'){var d=dueNow();try{sessionStorage.setItem('cctv-due-off',d?d.date+'@'+d.sh+(d.open?'@open':''):'')}catch(x){}paintDue();return}
+  var dd=b.dataset.dd;if(dd&&dd!==store.date){store.date=dd;document.getElementById('date').value=dd}
   mode='edit';store.shift=b.dataset.sh;sel=b.dataset.due;selAllChosen=false;save();render();window.scrollTo(0,0);
 });
 setInterval(paintDue,30000);
