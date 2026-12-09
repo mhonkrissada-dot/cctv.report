@@ -2059,8 +2059,8 @@ function thaiDate(){return new Date(store.date+'T00:00:00').toLocaleDateString('
 function isFixed(c){return nkey(c)!=='2'}
 /* routine lines (เหตุการณ์ปกติ, LP-RM3 RR โหลดดิ้ง/ล็อบบี้) are not counted as cases */
 function isRoutine(c){return isFixed(c)||!!c.tpl}
-/* guard patrol lines (พบจนท.รปภ.เดินตรวจ…) are not counted and not sent to WhatsApp */
-function isPatrol(c){return /รปภเดินตรวจ/.test(bodyText(c).replace(/[\s.]/g,''))}
+/* guard patrol lines (จนท./รปภ. + เดินตรวจ/ตรวจพื้นที่) are not counted and not sent to WhatsApp; police / EOC visits still count */
+function isPatrol(c){var k=bodyText(c).replace(/[\s.]/g,'').toLowerCase();return /(จนท|รปภ)/.test(k)&&/(เดินตรวจ|ตรวจพื้นที่)/.test(k)&&!/(ตำรวจ|eoc|สายตรวจ)/.test(k)}
 function realN(list){return list.filter(function(c){return !isRoutine(c)}).length}
 function counts(){var p=0,c=0,ph=0;R().projects.forEach(function(x){if(!inShift(x))return;var xs=casesIn(x),r=realN(xs);if(r)p++;c+=r;xs.forEach(function(k){ph+=allPhotos(k).length})});return{p:p,c:c,ph:ph}}
 function bodyText(c){return (c.text||'').replace(LEAD,'').replace(/^เวลา\s*\d{1,2}\s*[.:]\s*\d{2}\s*น?\.?\s*/,'').trim()}
@@ -2266,7 +2266,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='9 ธ.ค. 69 · 6';
+var SY_PULL_GAP=60000,APPVER='10 ธ.ค. 69 · 1';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
@@ -3510,7 +3510,7 @@ function monthHTML(){
   return '<article class="sheet cnt-sheet"><header><p class="kick">นับเคสรายวัน</p><h2>จำนวนเคส '+mname(cntMonth)+'</h2>'+
     '<div class="seg tabs cntseg" role="group" aria-label="นับตาม"><button type="button" data-act="cnt-view" data-v="proj" aria-pressed="'+!st+'">ตามโครงการ</button><button type="button" data-act="cnt-view" data-v="staff" aria-pressed="'+st+'">ตามพนักงาน</button></div>'+
     (st?'<p class="sub">นับตามชื่อผู้กรอกบนแต่ละเคส เรียงตามไฟล์ EOC · ไม่นับบรรทัดเหตุการณ์ปกติ · เคสที่ไม่มีชื่ออยู่แถว ไม่ระบุชื่อ (กดชื่อบนการ์ดเคสเพื่อใส่ชื่อ) · <b>กดเลขวันที่ เพื่อคัดลอกทั้งคอลัมน์</b></p>':'')+
-    (st?'':'<p class="sub">เรียงตามไฟล์ EOC · นับเฉพาะเหตุการณ์ ไม่นับบรรทัดเหตุการณ์ปกติและ จนท.รปภ.เดินตรวจ · ช่องว่าง = ไม่มีเคส · <b>กดเลขวันที่ เพื่อคัดลอกทั้งคอลัมน์</b></p>')+
+    (st?'':'<p class="sub">เรียงตามไฟล์ EOC · นับเฉพาะเหตุการณ์ ไม่นับบรรทัดเหตุการณ์ปกติและ จนท.เดินตรวจ/ตรวจพื้นที่ · ช่องว่าง = ไม่มีเคส · <b>กดเลขวันที่ เพื่อคัดลอกทั้งคอลัมน์</b></p>')+
     '<div class="rowb"><select id="cntm" class="msel" aria-label="เลือกเดือน">'+ml.map(function(m){return '<option value="'+m+'"'+(m===cntMonth?' selected':'')+'>'+mname(m)+'</option>'}).join('')+'</select>'+
     '<button type="button" class="btn pri" data-act="cnt-day" data-d="'+(today||'')+'"'+(today?'':' disabled')+'>คัดลอกคอลัมน์วันนี้</button><button type="button" class="btn" data-act="cnt-add">บวกกับตัวเลขใน Excel</button><button type="button" class="btn" data-act="cnt-copy">คัดลอกทั้งตาราง</button><span class="msg">รวม '+mc.total+' เคส</span></div></header>'+
     (mc.rows.length?'<div class="cntwrap"><table class="cnt"><thead><tr>'+th+'</tr></thead><tbody>'+body+foot+'</tbody></table></div>':'<p class="empty">ยังไม่มีข้อมูลในเดือนนี้</p>')+'</article>';
