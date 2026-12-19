@@ -568,6 +568,22 @@ async def out_of_shift_time_asks_and_can_move(b):
 
 
 @test
+async def night_only_project_day_case_goes_to_day(b):
+    """LP-SH is a night-only project; a 15:53 case is shown and reported in the day shift, not the night."""
+    ctx, pg = await open_app(b, when="2026-12-19T15:53:00")
+    await quick_add(pg, "LP-SH เวลา 15.53น. พบเห็นแม่บ้าน ปฏิบัติงาน")
+    await pg.click("[data-shift=day]")
+    await pg.wait_for_timeout(200)
+    await open_project(pg, "LP-SH")
+    assert await pg.locator("textarea[data-f=text]", has_text="แม่บ้าน").count() == 1, "missing in day view"
+    await pg.click("[data-shift=night]")
+    await pg.wait_for_timeout(250)
+    assert await pg.locator("textarea[data-f=text]", has_text="แม่บ้าน").count() == 0, "still in night view"
+    assert not pg.errors, pg.errors
+    await ctx.close()
+
+
+@test
 async def phone_width_has_no_horizontal_scroll(b):
     ctx, pg = await open_app(b, size=(390, 844))
     await quick_add(pg, "ELDN เวลา 10.00น. พบแมว 1 ตัว")

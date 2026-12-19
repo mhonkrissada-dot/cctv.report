@@ -2042,7 +2042,9 @@ function openCtx(x,y,p,fromMore){
   });
   ctx.querySelector('button').focus();
 }
-function inShift(p){var s=curShift(),m=p.mode||'';return s==='all'||m===''||m==='24'||m===s}
+/* a project shows in its own shift, and also in the other shift when it has a case whose time falls there
+   (a night-only project with a 15:53 case appears in the day view with that case) */
+function inShift(p){var s=curShift(),m=p.mode||'';return s==='all'||m===''||m==='24'||m===s||p.cases.some(function(c){return !isRoutine(c)&&caseShift(c)===s})}
 function shiftHTML(){
   var all=sortedProjects(),vis=all.filter(inShift),pend=vis.filter(function(p){return !casesIn(p).length}).length,s=curShift();
   var opts=[['all','ทั้งหมด'],['day','กลางวัน'],['night','กลางคืน']];
@@ -2252,7 +2254,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='19 ธ.ค. 69 · 2';
+var SY_PULL_GAP=60000,APPVER='19 ธ.ค. 69 · 3';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
@@ -2555,8 +2557,8 @@ function repRange(){return{from:'',to:''}}
 function inRange(t){var g=repRange();if(!g.from||!g.to)return true;return g.from<g.to?(t>=g.from&&t<g.to):(t>=g.from||t<g.to)}
 /* day 07:00-18:59, night 19:00-06:59; a 24-hour project shows only the cases of the chosen shift */
 function shiftOf(t){var m=hmMin(t);if(m==null)return '';return m>=420&&m<1140?'day':'night'}
-function casesIn(p){var s=curShift(),m=p.mode||'',l=p.cases.filter(function(c){return inRange(c.time||'')});
-  if((s==='day'||s==='night')&&(m===''||m==='24'))l=l.filter(function(c){return caseShift(c)===s});return l}
+function casesIn(p){var s=curShift(),l=p.cases.filter(function(c){return inRange(c.time||'')});
+  if(s==='day'||s==='night')l=l.filter(function(c){return caseShift(c)===s});return l} /* every project: a case goes by its own shift */
 /* a case stays in the shift it was typed in; only the shift buttons (or editing it in "all") move it */
 function caseShift(c){return c.sh||shiftOf(c.time)}
 /* new cases belong to the shift of their own time (15:53 is the day shift even if the night view was left open);
@@ -2863,8 +2865,8 @@ function dueNow(){var d=new Date(),m=d.getHours()*60+d.getMinutes(),y=new Date(d
   if(m>=6*60+30&&m<7*60+30)return {sh:'night',lbl:'กะดึก',from:'07.00',by:'07.30',open:m>=7*60,left:(m>=7*60?7*60+30:7*60)-m,date:ymd(y)};
   return null}
 function unsentIn(sh,date){var r=store.reports[date];if(!r)return [];var sent=r.sent||{};
-  return (r.projects||[]).filter(function(p){var m=p.mode||'';if(m&&m!=='24'&&m!==sh)return false;
-    var has=p.cases.some(function(c){return m===sh||caseShift(c)===sh});
+  return (r.projects||[]).filter(function(p){
+    var has=p.cases.some(function(c){return caseShift(c)===sh});
     return has&&!sent[p.id+'@'+sh]&&!sent[p.id]})}
 function paintDue(){
   var el=document.getElementById('duebar');if(!el)return;var d=dueNow();
