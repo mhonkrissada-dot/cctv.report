@@ -1766,7 +1766,7 @@ function timeFromPhoto(caseId,file){
     var f=findCase(caseId);if(!f)return;
     if(!h){toast('อ่านเวลาในภาพไม่ได้ ใช้เวลาเดิม '+hhmm(f.c.time||''));return}
     var c=f.c,old=c.time;if(old===h.t)return;
-    c.time=h.t;delete c.sh;showShiftOf([c]); /* the photo's clock decides the shift */
+    c.time=h.t;pinShift(c);
     var tx0=fixTimeDigits(c.text);
     if(TP.test(tx0))c.text=tx0.replace(/เวลา\s*\d{1,2}\s*[.:]\s*\d{2}/,'เวลา'+hhmm(h.t));
     else{var b=(c.text||'').replace(LEAD,'').trim();c.text='♦️ เวลา'+hhmm(h.t)+'น. '+b}
@@ -2254,7 +2254,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='19 ธ.ค. 69 · 3';
+var SY_PULL_GAP=60000,APPVER='19 ธ.ค. 69 · 4';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
@@ -2561,8 +2561,7 @@ function casesIn(p){var s=curShift(),l=p.cases.filter(function(c){return inRange
   if(s==='day'||s==='night')l=l.filter(function(c){return caseShift(c)===s});return l} /* every project: a case goes by its own shift */
 /* a case stays in the shift it was typed in; only the shift buttons (or editing it in "all") move it */
 function caseShift(c){return c.sh||shiftOf(c.time)}
-/* new cases belong to the shift of their own time (15:53 is the day shift even if the night view was left open);
-   if the view on screen would hide them, switch the view to that shift (or to "all" when they span both) */
+/* bring the view to the shift of the given cases when the view on screen would hide them */
 function showShiftOf(list){var v=curShift();if(v!=='day'&&v!=='night')return;
   var sh={};list.forEach(function(c){var t=caseShift(c);if(t)sh[t]=1});var ks=Object.keys(sh);
   if(!ks.length||(ks.length===1&&ks[0]===v))return;
@@ -3087,7 +3086,7 @@ app.addEventListener('click',function(e){
   if(act==='pmore'&&p){var rr=b.getBoundingClientRect();openCtx(rr.left,rr.bottom+6,p,true);return}
   if(act==='addproj'){var np={id:uid(),name:'',mode:'',cases:[{id:uid(),time:'08:00',text:'♦️ '}]};R().projects.push(np);sel=np.id;save();render();var i=document.getElementById('n-'+np.id);if(i)i.focus()}
   else if((act==='addcase'||act==='addphr')&&p){var nt=nowHM();
-    var nc={id:uid(),time:nt,text:act==='addphr'?'♦️ เวลา'+hhmm(nt)+'น. '+b.dataset.t:'♦️ ',by:whoAmI()};showShiftOf([nc]); /* current time, its own shift */if(act==='addphr')toast('เพิ่มเคส '+hhmm(nt)+' น. · แก้เวลาได้ที่ช่องเวลา');p.cases.push(nc);save();render();var x=document.getElementById('x-'+nc.id);if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}}
+    var nc={id:uid(),time:nt,text:act==='addphr'?'♦️ เวลา'+hhmm(nt)+'น. '+b.dataset.t:'♦️ ',by:whoAmI()};pinShift(nc); /* current time; stays in the shift on screen (e.g. a late day-shift entry at 20:32) */if(act==='addphr')toast('เพิ่มเคส '+hhmm(nt)+' น. · แก้เวลาได้ที่ช่องเวลา');p.cases.push(nc);save();render();var x=document.getElementById('x-'+nc.id);if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}}
   else if(act==='unpin'&&c){delete c.sh;markP(p);save();showShiftOf([c]);render();toast('ย้ายเคส '+hhmm(c.time)+' น. ไป'+(shiftOf(c.time)==='day'?'กะกลางวัน':'กะกลางคืน')+'แล้ว')}
   else if(act==='delcase'&&c){if(!arm(b,'ยืนยันลบ'))return;markDel(c);delCasePhotos(c);p.cases=p.cases.filter(function(k){return k!==c});save();render()}
   else if(act==='addnormal'&&p){
@@ -3366,7 +3365,7 @@ function pasteNewCase(text,imgs){
       var tx=pt.text,t=timeOf(tx)||nowHM();if(tx&&!/^♦/.test(tx))tx='♦️ '+tx;
       var nc={id:uid(),time:t,text:tx||'♦️ เวลา '+hhmm(t)+'น. ',by:whoAmI()};pt.p.cases.push(nc);projs[pt.p.id]=pt.p;made.push({c:nc,p:pt.p,hasText:!!tx});
     });
-    showShiftOf(made.map(function(x){return x.c}));
+    made.forEach(function(x){pinShift(x.c)}); /* pasted cases stay in the shift on screen */
     Object.keys(projs).forEach(function(k){markP(projs[k])});save();
     pend=[];
     var first=made[0];

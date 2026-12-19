@@ -488,21 +488,22 @@ async def storage_full_warns(b):
 
 
 @test
-async def new_case_follows_its_own_shift(b):
-    """At 15:53 with the night view left open, a new case belongs to the day shift and stays visible."""
-    ctx, pg = await open_app(b, when="2026-12-19T15:53:00")
+async def new_case_stays_in_the_shift_on_screen(b):
+    """At 20:32 the day report is still open: '+ เพิ่มเหตุการณ์' adds the case to the day shift, the view stays."""
+    ctx, pg = await open_app(b, when="2026-12-19T20:32:00")
     await quick_add(pg, "ELDN เวลา 08.00น. เคสเช้า")
-    await open_project(pg, "ELDN")
-    await pg.click("[data-shift=night]")
+    await pg.click("[data-shift=day]")
     await pg.wait_for_timeout(200)
+    await open_project(pg, "ELDN")
     await pg.locator(".proj [data-act=addcase]").first.click()
     await pg.wait_for_timeout(300)
-    assert await pg.get_attribute("[data-shift=day]", "aria-pressed") == "true", "view should move to day"
+    assert await pg.get_attribute("[data-shift=day]", "aria-pressed") == "true", "view must stay on day"
     last = pg.locator(".proj .case").last
     cid = await last.get_attribute("data-c")
-    assert await pg.input_value("#t-" + cid) == "15:53"
-    sh = await pg.evaluate("id=>{var r=JSON.parse(localStorage.getItem('cctv-log-v1'));var o=null;Object.values(r.reports).forEach(d=>d.projects.forEach(p=>p.cases.forEach(c=>{if(c.id===id)o=c})));return o&&o.sh||null}", cid)
-    assert sh is None, sh
+    assert await pg.input_value("#t-" + cid) == "20:32"
+    await pg.click("[data-shift=night]")
+    await pg.wait_for_timeout(250)
+    assert await pg.locator("#x-" + cid).count() == 0, "must not show in night"
     assert not pg.errors, pg.errors
     await ctx.close()
 
