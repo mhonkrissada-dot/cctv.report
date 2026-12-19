@@ -1494,6 +1494,9 @@ html[data-theme=dark] .phrb:hover{background:rgba(255,255,255,.12)}
 .wanext small{font-size:11.5px;opacity:.75;font-weight:400}
 .wadone{color:var(--ok);font-weight:600;font-size:13px}
 .wacard.cur{outline:2px solid var(--ink);outline-offset:-2px;border-radius:10px}
+.shb{border:1px solid #E7A46A;background:#FFF4EA;color:#7A3A06;border-radius:8px;padding:2px 8px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.shb:hover{background:#FFE7D1}
+html[data-theme=dark] .shb{background:#2A1A0C;border-color:#7A4A1E;color:#FFC994}
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="fold" viewBox="0 0 20 16"><path d="M1 2.5A1.5 1.5 0 0 1 2.5 1H7l2 2h8.5A1.5 1.5 0 0 1 19 4.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 1 13.5z"/></symbol></svg>
 <datalist id="folders"></datalist>
@@ -1763,7 +1766,7 @@ function timeFromPhoto(caseId,file){
     var f=findCase(caseId);if(!f)return;
     if(!h){toast('อ่านเวลาในภาพไม่ได้ ใช้เวลาเดิม '+hhmm(f.c.time||''));return}
     var c=f.c,old=c.time;if(old===h.t)return;
-    c.time=h.t;pinShift(c);
+    c.time=h.t;delete c.sh;showShiftOf([c]); /* the photo's clock decides the shift */
     var tx0=fixTimeDigits(c.text);
     if(TP.test(tx0))c.text=tx0.replace(/เวลา\s*\d{1,2}\s*[.:]\s*\d{2}/,'เวลา'+hhmm(h.t));
     else{var b=(c.text||'').replace(LEAD,'').trim();c.text='♦️ เวลา'+hhmm(h.t)+'น. '+b}
@@ -2249,7 +2252,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='16 ธ.ค. 69 · 1';
+var SY_PULL_GAP=60000,APPVER='19 ธ.ค. 69 · 1';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
@@ -2438,7 +2441,7 @@ function caseHTML(c){
     '<input type="time" id="t-'+c.id+'" data-f="time" value="'+esc(c.time)+'" aria-label="เวลา">'+
     '<textarea id="x-'+c.id+'" data-f="text" rows="1" aria-label="รายละเอียดเหตุการณ์"'+(isFixed(c)?' readonly class="locked" title="ข้อความเหตุการณ์ปกติล็อกไว้ แก้ได้เฉพาะเวลา"':c.tpl?' readonly class="locked tplk" title="ข้อความประจำล็อกไว้ แก้ได้เฉพาะเวลา"':'')+'>'+esc(c.text)+'</textarea>'+
     (c.tpl?'<label class="tplret">กลับมาประจำจุดเวลา<input type="time" data-f="ret" value="'+esc(c.ret||'')+'" aria-label="เวลากลับมาประจำจุด"></label>':'')+
-    '<div class="ca">'+(DUPS[c.id]?'<span class="dupb" title="คล้ายกับเคส '+hhmm(DUPS[c.id].time)+' ในโครงการนี้">อาจซ้ำ</span>':'')+(isRoutine(c)?'':'<button type="button" class="who'+(c.by?'':' empty')+'" data-act="who" title="'+(c.by?'กรอกโดย '+esc(c.by)+' · กดเพื่อเปลี่ยน':'ใส่ชื่อผู้กรอก')+'">'+(c.by?esc(c.by):'+ ผู้กรอก')+'</button>')+'<label class="ib wide addph cab" title="เลือกรูปจากเครื่อง (หรือลากรูปมาวางที่เคส)">'+IC.cam+'<span>เพิ่มรูป</span><input type="file" accept="image/*" multiple data-act="file"></label>'+
+    '<div class="ca">'+(c.sh&&c.sh!==shiftOf(c.time)?'<button type="button" class="shb" data-act="unpin" title="เคสนี้ถูกเก็บไว้ใน'+(c.sh==='night'?'กะกลางคืน':'กะกลางวัน')+' · กดเพื่อย้ายไปกะตามเวลา '+hhmm(c.time)+' น.">'+(c.sh==='night'?'กะดึก':'กะเช้า')+' ↺</button>':'')+(DUPS[c.id]?'<span class="dupb" title="คล้ายกับเคส '+hhmm(DUPS[c.id].time)+' ในโครงการนี้">อาจซ้ำ</span>':'')+(isRoutine(c)?'':'<button type="button" class="who'+(c.by?'':' empty')+'" data-act="who" title="'+(c.by?'กรอกโดย '+esc(c.by)+' · กดเพื่อเปลี่ยน':'ใส่ชื่อผู้กรอก')+'">'+(c.by?esc(c.by):'+ ผู้กรอก')+'</button>')+'<label class="ib wide addph cab" title="เลือกรูปจากเครื่อง (หรือลากรูปมาวางที่เคส)">'+IC.cam+'<span>เพิ่มรูป</span><input type="file" accept="image/*" multiple data-act="file"></label>'+
     '<button type="button" class="ib wide cab2" data-act="pastephoto" title="วางรูปที่คัดลอกไว้ (หรือคลิกที่เคสแล้วกด Ctrl+V)">'+IC.paste+'<span>วางรูป</span></button>'+
     '<button type="button" class="ib del" data-act="delcase" title="ลบเหตุการณ์" aria-label="ลบเหตุการณ์">'+IC.trash+'</button></div>'+
     (th?'<div class="photos">'+th+'</div>':'')+'</div>';
@@ -2556,6 +2559,12 @@ function casesIn(p){var s=curShift(),m=p.mode||'',l=p.cases.filter(function(c){r
   if((s==='day'||s==='night')&&(m===''||m==='24'))l=l.filter(function(c){return caseShift(c)===s});return l}
 /* a case stays in the shift it was typed in; only the shift buttons (or editing it in "all") move it */
 function caseShift(c){return c.sh||shiftOf(c.time)}
+/* new cases belong to the shift of their own time (15:53 is the day shift even if the night view was left open);
+   if the view on screen would hide them, switch the view to that shift (or to "all" when they span both) */
+function showShiftOf(list){var v=curShift();if(v!=='day'&&v!=='night')return;
+  var sh={};list.forEach(function(c){var t=caseShift(c);if(t)sh[t]=1});var ks=Object.keys(sh);
+  if(!ks.length||(ks.length===1&&ks[0]===v))return;
+  store.shift=ks.length===1?ks[0]:'all';toast('เปลี่ยนไปดู'+(store.shift==='day'?'กะกลางวัน':store.shift==='night'?'กะกลางคืน':'ทุกกะ')+' ตามเวลาของเคส')}
 function pinShift(c){var s=curShift();if(s!=='day'&&s!=='night'){delete c.sh;return}var t=shiftOf(c.time);if(t&&t!==s)c.sh=s;else delete c.sh}
 function repPreset(){var g=repRange();if(!g.from||!g.to)return 'all';if(g.from==='07:00'&&g.to==='19:00')return 'day';if(g.from==='19:00'&&g.to==='07:00')return 'night';return 'custom'}
 /* lines for a period with nothing to report: night-only and day-only projects are fixed,
@@ -3059,7 +3068,8 @@ app.addEventListener('click',function(e){
   if(act==='pmore'&&p){var rr=b.getBoundingClientRect();openCtx(rr.left,rr.bottom+6,p,true);return}
   if(act==='addproj'){var np={id:uid(),name:'',mode:'',cases:[{id:uid(),time:'08:00',text:'♦️ '}]};R().projects.push(np);sel=np.id;save();render();var i=document.getElementById('n-'+np.id);if(i)i.focus()}
   else if((act==='addcase'||act==='addphr')&&p){var nt=nowHM();
-    var nc={id:uid(),time:nt,text:act==='addphr'?'♦️ เวลา'+hhmm(nt)+'น. '+b.dataset.t:'♦️ ',by:whoAmI()};pinShift(nc); /* current time; stays in the shift on screen */if(act==='addphr')toast('เพิ่มเคส '+hhmm(nt)+' น. · แก้เวลาได้ที่ช่องเวลา');p.cases.push(nc);save();render();var x=document.getElementById('x-'+nc.id);if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}}
+    var nc={id:uid(),time:nt,text:act==='addphr'?'♦️ เวลา'+hhmm(nt)+'น. '+b.dataset.t:'♦️ ',by:whoAmI()};showShiftOf([nc]); /* current time, its own shift */if(act==='addphr')toast('เพิ่มเคส '+hhmm(nt)+' น. · แก้เวลาได้ที่ช่องเวลา');p.cases.push(nc);save();render();var x=document.getElementById('x-'+nc.id);if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}}
+  else if(act==='unpin'&&c){delete c.sh;markP(p);save();showShiftOf([c]);render();toast('ย้ายเคส '+hhmm(c.time)+' น. ไป'+(shiftOf(c.time)==='day'?'กะกลางวัน':'กะกลางคืน')+'แล้ว')}
   else if(act==='delcase'&&c){if(!arm(b,'ยืนยันลบ'))return;markDel(c);delCasePhotos(c);p.cases=p.cases.filter(function(k){return k!==c});save();render()}
   else if(act==='addnormal'&&p){
     var added=0;normalKinds(p).forEach(function(w){var tx=w==='night'?LINE_NIGHT:LINE_DAY;if(p.cases.some(function(k){return (k.text||'').trim()===tx}))return;p.cases.push({id:uid(),time:w==='night'?'19:00':'07:00',text:tx});added++});
@@ -3335,8 +3345,9 @@ function pasteNewCase(text,imgs){
     var made=[],projs={};
     parts.forEach(function(pt){
       var tx=pt.text,t=timeOf(tx)||nowHM();if(tx&&!/^♦/.test(tx))tx='♦️ '+tx;
-      var nc={id:uid(),time:t,text:tx||'♦️ เวลา '+hhmm(t)+'น. ',by:whoAmI()};pinShift(nc);pt.p.cases.push(nc);projs[pt.p.id]=pt.p;made.push({c:nc,p:pt.p,hasText:!!tx});
+      var nc={id:uid(),time:t,text:tx||'♦️ เวลา '+hhmm(t)+'น. ',by:whoAmI()};pt.p.cases.push(nc);projs[pt.p.id]=pt.p;made.push({c:nc,p:pt.p,hasText:!!tx});
     });
+    showShiftOf(made.map(function(x){return x.c}));
     Object.keys(projs).forEach(function(k){markP(projs[k])});save();
     pend=[];
     var first=made[0];

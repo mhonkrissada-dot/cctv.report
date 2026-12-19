@@ -485,6 +485,50 @@ async def storage_full_warns(b):
 
 
 @test
+async def new_case_follows_its_own_shift(b):
+    """At 15:53 with the night view left open, a new case belongs to the day shift and stays visible."""
+    ctx, pg = await open_app(b, when="2026-12-19T15:53:00")
+    await quick_add(pg, "ELDN เวลา 08.00น. เคสเช้า")
+    await open_project(pg, "ELDN")
+    await pg.click("[data-shift=night]")
+    await pg.wait_for_timeout(200)
+    await pg.locator(".proj [data-act=addcase]").first.click()
+    await pg.wait_for_timeout(300)
+    assert await pg.get_attribute("[data-shift=day]", "aria-pressed") == "true", "view should move to day"
+    last = pg.locator(".proj .case").last
+    cid = await last.get_attribute("data-c")
+    assert await pg.input_value("#t-" + cid) == "15:53"
+    sh = await pg.evaluate("id=>{var r=JSON.parse(localStorage.getItem('cctv-log-v1'));var o=null;Object.values(r.reports).forEach(d=>d.projects.forEach(p=>p.cases.forEach(c=>{if(c.id===id)o=c})));return o&&o.sh||null}", cid)
+    assert sh is None, sh
+    assert not pg.errors, pg.errors
+    await ctx.close()
+
+
+@test
+async def kept_case_can_be_moved_back(b):
+    """A case kept in the night shift with a day time shows a badge; pressing it moves the case to the day shift."""
+    ctx, pg = await open_app(b)
+    await pg.click("[data-shift=night]")
+    await quick_add(pg, "ELDN เวลา 23.00น. ย้ายกลับ")
+    await open_project(pg, "ELDN")
+    cid = await case_id(pg, "ย้ายกลับ")
+    await pg.fill("#t-" + cid, "10:00")
+    await pg.dispatch_event("#t-" + cid, "change")
+    await pg.evaluate("document.activeElement&&document.activeElement.blur()")
+    await pg.click("[data-shift=night]")  # re-draw the page
+    await pg.wait_for_timeout(300)
+    badge = pg.locator('.case[data-c="' + cid + '"] [data-act=unpin]')
+    assert await badge.count() == 1, "badge missing"
+    await badge.click()
+    await pg.wait_for_timeout(300)
+    assert await pg.get_attribute("[data-shift=day]", "aria-pressed") == "true"
+    assert await pg.locator("#x-" + cid).count() == 1
+    assert await pg.locator('.case[data-c="' + cid + '"] [data-act=unpin]').count() == 0
+    assert not pg.errors, pg.errors
+    await ctx.close()
+
+
+@test
 async def phone_width_has_no_horizontal_scroll(b):
     ctx, pg = await open_app(b, size=(390, 844))
     await quick_add(pg, "ELDN เวลา 10.00น. พบแมว 1 ตัว")
