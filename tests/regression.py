@@ -146,6 +146,9 @@ async def case_stays_in_shift_it_was_typed_in(b):
     await pg.fill("#t-" + cid, "10:00")
     await pg.dispatch_event("#t-" + cid, "change")
     await pg.wait_for_timeout(300)
+    assert await pg.locator("#msgdlg").count() == 1, "out-of-shift time must ask"
+    await pg.click("#msgdlg [data-m=keep]")
+    await pg.wait_for_timeout(200)
     assert await pg.locator("#x-" + cid).count() == 1, "case left the night view"
     await pg.click("[data-shift=day]")
     await pg.wait_for_timeout(250)
@@ -514,6 +517,8 @@ async def kept_case_can_be_moved_back(b):
     cid = await case_id(pg, "ย้ายกลับ")
     await pg.fill("#t-" + cid, "10:00")
     await pg.dispatch_event("#t-" + cid, "change")
+    await pg.wait_for_timeout(200)
+    await pg.click("#msgdlg [data-m=keep]")
     await pg.evaluate("document.activeElement&&document.activeElement.blur()")
     await pg.click("[data-shift=night]")  # re-draw the page
     await pg.wait_for_timeout(300)
@@ -524,6 +529,40 @@ async def kept_case_can_be_moved_back(b):
     assert await pg.get_attribute("[data-shift=day]", "aria-pressed") == "true"
     assert await pg.locator("#x-" + cid).count() == 1
     assert await pg.locator('.case[data-c="' + cid + '"] [data-act=unpin]').count() == 0
+    assert not pg.errors, pg.errors
+    await ctx.close()
+
+
+@test
+async def out_of_shift_time_asks_and_can_move(b):
+    """Typing 10:00 in the night view asks; 'no' moves the case to the day shift."""
+    ctx, pg = await open_app(b)
+    await pg.click("[data-shift=night]")
+    await quick_add(pg, "ELDN เวลา 23.00น. ถามกะ")
+    await open_project(pg, "ELDN")
+    cid = await case_id(pg, "ถามกะ")
+    await pg.fill("#t-" + cid, "10:00")
+    await pg.dispatch_event("#t-" + cid, "change")
+    await pg.wait_for_timeout(300)
+    body = await pg.inner_text("#msgdlg")
+    assert "กะกลางวัน" in body and "กะกลางคืน" in body, body
+    await pg.click("#msgdlg [data-m=move]")
+    await pg.wait_for_timeout(300)
+    assert await pg.get_attribute("[data-shift=day]", "aria-pressed") == "true"
+    assert await pg.locator("#x-" + cid).count() == 1
+    # same time again: no second question once answered 'keep'
+    await pg.click("[data-shift=night]")
+    await quick_add(pg, "ELDN เวลา 23.30น. ถามครั้งเดียว")
+    await open_project(pg, "ELDN")
+    c2 = await case_id(pg, "ถามครั้งเดียว")
+    await pg.fill("#t-" + c2, "11:00")
+    await pg.dispatch_event("#t-" + c2, "change")
+    await pg.wait_for_timeout(300)
+    await pg.click("#msgdlg [data-m=keep]")
+    await pg.wait_for_timeout(200)
+    await pg.dispatch_event("#x-" + c2, "change")
+    await pg.wait_for_timeout(300)
+    assert await pg.locator("#msgdlg").count() == 0, "must not ask twice for the same time"
     assert not pg.errors, pg.errors
     await ctx.close()
 

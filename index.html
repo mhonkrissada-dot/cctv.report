@@ -2252,7 +2252,7 @@ function flush(){
 }
 /* ---------- pull from Drive: every device ends up with the same cases and photos ---------- */
 var MODE_REV={};Object.keys(MODES).forEach(function(k){MODE_REV[MODES[k]]=k});
-var SY_PULL_GAP=60000,APPVER='19 ธ.ค. 69 · 1';
+var SY_PULL_GAP=60000,APPVER='19 ธ.ค. 69 · 2';
 /* redraw now, or as soon as the person leaves the field they are typing in */
 var needRender=false;
 function softRender(){if(!isTyping(document.activeElement)){needRender=false;render()}else needRender=true}
@@ -3007,6 +3007,23 @@ app.addEventListener('input',function(e){
   else if(f==='mode'){p.mode=t.value}
   else{var c=findC(t,p);if(!c)return;if(f==='text'&&(isFixed(c)||c.tpl)&&t.readOnly)return;c[f]=t.value;if(f==='time'&&t.value)pinShift(c);var td=tplDef(p,c);if(td&&(f==='time'||f==='ret')&&t.value){c.text=tplText(td,c);var tx3=document.getElementById('x-'+c.id);if(tx3)tx3.value=c.text;markP(p);save();return}if(f==='time'&&t.value&&!isFixed(c)&&TP.test(fixTimeDigits(c.text))){c.text=fixTimeDigits(c.text);c.text=c.text.replace(/เวลา\s*\d{1,2}\s*[.:]\s*\d{2}/,'เวลา'+hhmm(t.value));var tx2=document.getElementById('x-'+c.id);if(tx2)tx2.value=c.text}if(f==='text'){if(/^insertFrom/.test(e.inputType||'')&&applyTime(p,c,true))return;var lm=fixTimeDigits(t.value).match(TP);if(lm&&!isFixed(c)){var lt=('0'+lm[1]).slice(-2)+':'+lm[2];if(+lm[1]<24&&+lm[2]<60&&lt!==c.time){c.time=lt;pinShift(c);var ti=document.getElementById('t-'+c.id);if(ti)ti.value=lt}}fit(t)}}
   markP(p);save();refreshRail();refreshMsgs();
+});
+/* a time typed outside the shift on screen: ask whether it really goes into that shift's report */
+function shName(sh){return sh==='night'?'กะกลางคืน':'กะกลางวัน'}
+function askShift(cid){
+  var f=findCase(cid);if(!f)return;var c=f.c,p=f.p,own=shiftOf(c.time);
+  if(!c.sh||c.sh===own||c.shOk===c.time||document.getElementById('msgdlg'))return;
+  openDlg('เวลาไม่ตรงกะ',
+    '<p class="msg"><b>'+esc(p.name)+'</b> เวลา '+hhmm(c.time)+' น. อยู่ในช่วง<b>'+shName(own)+'</b> แต่กำลังจะใส่ในรายงาน<b>'+shName(c.sh)+'</b></p><p class="msg">ต้องการใส่เคสนี้ในรายงาน'+shName(c.sh)+'หรือไม่</p>',
+    '<button type="button" class="btn" data-m="move">ไม่ใส่ · ย้ายไป'+shName(own)+'</button><button type="button" class="btn pri" data-m="keep">ใส่ในรายงาน'+shName(c.sh)+'</button>',
+    function(m){
+      if(m==='keep'){c.shOk=c.time;save();closeMsg();toast('ใส่ในรายงาน'+shName(c.sh)+'แล้ว')}
+      else if(m==='move'){delete c.sh;delete c.shOk;markP(p);save();closeMsg();showShiftOf([c]);render();toast('ย้ายเคส '+hhmm(c.time)+' น. ไป'+shName(own)+'แล้ว')}
+    });
+}
+app.addEventListener('change',function(e){
+  var t=e.target,f=t.dataset&&t.dataset.f;
+  if((f==='time'||f==='text')&&/^[tx]-/.test(t.id||'')){var cid=t.id.slice(2);setTimeout(function(){askShift(cid)},0)}
 });
 app.addEventListener('change',function(e){
   var t=e.target;
